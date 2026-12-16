@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caja · Tarjeta de lotos Sadhana</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2B3A33">
+<link rel="icon" href="/img/favicon.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/app.css?v=1">
+<link rel="stylesheet" href="/css/caja.css?v=1">
+</head>
+<body>
+<main class="caja">
+  <!-- PIN -->
+  <section id="v-pin" class="pin" hidden>
+    <img class="logo" src="/img/logo.webp" alt="Sadhana" width="640" height="287">
+    <h1>Caja</h1>
+    <p>Ingresá el PIN del local para sumar lotos y canjear premios.</p>
+    <form id="f-pin" class="pin__form" novalidate>
+      <label class="campo">PIN
+        <input id="i-pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••••">
+      </label>
+      <label class="recordar"><input type="checkbox" id="i-recordar" checked> Recordar en este celu</label>
+      <p class="error" id="e-pin" role="alert"></p>
+      <button class="btn" type="submit" id="b-pin">Entrar</button>
+    </form>
+    <p class="credito">Sitio desarrollado por <a href="https://alejomfernandez.com.ar" target="_blank" rel="noopener">Alejo Martín Fernández</a></p>
+  </section>
+
+  <!-- PANEL -->
+  <section id="v-panel" class="panel" hidden>
+    <header class="panel__top">
+      <div>
+        <div class="kicker">Caja · Sadhana</div>
+        <h1>Escaneá la tarjeta</h1>
+      </div>
+      <div class="hoy" aria-live="polite"><strong id="r-lotos">0</strong> lotos hoy<br><span id="r-extra">0 canjes</span></div>
+    </header>
+    <div class="prueba" id="r-prueba" hidden>Modo prueba · se pueden sumar varios lotos por día</div>
+
+    <div class="visor" id="visor">
+      <video id="video" playsinline muted autoplay></video>
+      <canvas id="lienzo" hidden></canvas>
+      <div class="visor__marco" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+      <div class="visor__txt" id="visor-txt">Apuntá la cámara al QR del cliente</div>
+      <button class="btn btn--claro visor__btn" id="b-camara" type="button">Activar cámara</button>
+    </div>
+
+    <form id="f-buscar" class="buscar" novalidate>
+      <label class="sr" for="i-buscar">Código o celular</label>
+      <input id="i-buscar" type="text" inputmode="text" autocomplete="off" placeholder="¿Sin batería? Código o celular" autocapitalize="characters">
+      <button class="btn" type="submit" aria-label="Buscar">Buscar</button>
+    </form>
+
+    <div class="cliente" id="cliente" hidden>
+      <div class="cliente__top">
+        <div><div class="cliente__nom" id="c-nombre"></div><div class="cliente__dato" id="c-dato"></div></div>
+        <div class="cliente__num"><span id="c-lotos">0</span><small> / <span id="c-total">10</span></small></div>
+      </div>
+      <div class="cliente__barra" id="c-barra"></div>
+      <p class="cliente__aviso" id="c-aviso" role="status"></p>
+      <button class="btn" id="b-sumar" type="button">+ Sumar un loto</button>
+      <button class="btn btn--borde" id="b-canjear" type="button">Canjear premio</button>
+      <button class="enlace" id="b-otro" type="button">Escanear otro cliente</button>
+    </div>
+    <button class="enlace salir" id="b-salir" type="button">Salir de la caja</button>
+  </section>
+</main>
+<script src="/js/jsqr.js?v=1" defer></script>
+<script type="module" src="/js/caja.js?v=1"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartel del mostrador · Tarjeta de lotos Sadhana</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/favicon.png">
+<link rel="stylesheet" href="/css/app.css?v=1">
+<style>
+  @page{size:A6;margin:0}
+  body{background:#E9E1D4;display:flex;flex-direction:column;align-items:center;gap:18px;padding:28px 16px}
+  .hoja{width:105mm;height:148mm;background:var(--crema);box-shadow:0 10px 30px rgba(43,58,51,.15);padding:7mm 8mm 6mm;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3.2mm;position:relative}
+  .hoja::before{content:"";position:absolute;inset:3.5mm;border:1px solid #E3CFA8;pointer-events:none}
+  .hoja .logo{width:40mm;height:auto;margin-top:2mm}
+  .hoja h1{font-size:9.5mm;line-height:1.02}
+  .hoja h1 em{color:var(--verde)}
+  .qrc{width:46mm;height:46mm;background:#fff;border-radius:4mm;padding:3.5mm;box-shadow:0 2mm 6mm rgba(43,58,51,.10)}
+  .qrc svg{width:100%;height:100%;display:block}
+  .t1{font-weight:800;font-size:3.7mm}
+  .t2{font-size:5.6mm;color:var(--oro-o);line-height:1}
+  .t3{font-size:3.2mm;color:var(--gris);line-height:1.45;max-width:78mm;margin:0}
+  .dir{margin-top:auto;font-size:2.7mm;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--gris)}
+  .acciones{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  @media print{body{background:none;padding:0}.hoja{box-shadow:none}.acciones,.credito{display:none}}
+</style>
+</head>
+<body>
+<div class="hoja">
+  <img class="logo" src="/img/logo.webp" alt="Sadhana Cafetería y Deco" width="640" height="287">
+  <h1>Sumá un loto<br><em>en cada visita</em></h1>
+  <div class="qrc" id="qr" role="img" aria-label="Código QR para crear tu tarjeta"></div>
+  <div class="t1">Escaneá con la cámara del celu</div>
+  <div class="t2 script">tu tarjeta llega con 2 lotos de regalo</div>
+  <p class="t3">Con 10 lotos te invitamos el desayuno o la merienda. Sin app, sin cartón que se pierde.</p>
+  <div class="dir">El Payador 5681 · Villa Bosch</div>
+</div>
+<div class="acciones"><button class="btn" type="button" onclick="print()">Imprimir (A6)</button></div>
+<p class="credito">Sitio desarrollado por <a href="https://alejomfernandez.com.ar" target="_blank" rel="noopener">Alejo Martín Fernández</a></p>
+<script src="/js/qrcode.js?v=1"></script>
+<script>
+  const qr = qrcode(0, 'M'); qr.addData(location.origin + '/'); qr.make();
+  const el = document.getElementById('qr');
+  el.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  const s = el.querySelector('svg'); s.removeAttribute('width'); s.removeAttribute('height');
+  s.querySelectorAll('path').forEach(p => p.setAttribute('fill', '#2B3A33'));
+</script>
+</body>
+</html>

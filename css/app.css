@@ -1,0 +1,51 @@
+@font-face{font-family:'Cormorant Garamond';font-weight:600;font-style:normal;font-display:swap;src:url(../fonts/cormorant-garamond-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:600;font-style:italic;font-display:swap;src:url(../fonts/cormorant-garamond-latin-600-italic.woff2) format('woff2')}
+@font-face{font-family:'Dancing Script';font-weight:600;font-display:swap;src:url(../fonts/dancing-script-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Nunito;font-weight:400;font-display:swap;src:url(../fonts/nunito-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Nunito;font-weight:600;font-display:swap;src:url(../fonts/nunito-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url(../fonts/nunito-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:Nunito;font-weight:800;font-display:swap;src:url(../fonts/nunito-latin-800-normal.woff2) format('woff2')}
+
+:root{
+  --verde:#396451;--verde-o:#2f5443;--salvia:#CFE1D5;--crema:#FCF2E9;--oro:#C9A063;--oro-o:#A57E3F;--oro-c:#E6C88E;
+  --tinta:#2B3A33;--gris:#56635C;--borde:#CFC3B2;--papel:#FFFFFF;--regalo:#F3E6CF;
+  --serif:'Cormorant Garamond',Georgia,serif;--script:'Dancing Script',cursive;--sans:Nunito,system-ui,sans-serif;
+  --pad:22px;--r:22px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;overflow-x:clip}
+body{font-family:var(--sans);color:var(--tinta);background:var(--crema);font-size:16px;line-height:1.5;-webkit-tap-highlight-color:transparent}
+img{max-width:100%;display:block}
+button,a,input{font:inherit;touch-action:manipulation}
+h1,h2{font-family:var(--serif);font-weight:600;margin:0;line-height:1.05}
+.script{font-family:var(--script);font-weight:600}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 26px;border-radius:999px;border:0;background:var(--verde);color:var(--crema);font-weight:800;font-size:17px;text-decoration:none;cursor:pointer;transition:transform .15s,background .2s}
+.btn:active{transform:scale(.97)}
+.btn--claro{background:var(--crema);color:var(--verde)}
+.btn--borde{background:transparent;color:var(--verde);border:1.5px solid var(--verde);min-height:50px;font-size:15px}
+.btn[disabled]{opacity:.55;cursor:default}
+@media (hover:hover){.btn:hover{background:var(--verde-o)}.btn--claro:hover{background:#fff}.btn--borde:hover{background:rgba(57,100,81,.06)}}
+
+.campo{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:800}
+.campo input{font-size:16px;font-weight:600;color:var(--tinta);height:52px;padding:0 16px;border-radius:14px;border:1.5px solid var(--borde);background:var(--papel);outline:none;transition:border-color .2s,box-shadow .2s}
+.campo input:focus{border-color:var(--verde);box-shadow:0 0 0 3px rgba(57,100,81,.15)}
+.ayuda{font-size:13px;color:var(--gris);line-height:1.45;margin:0}
+.error{font-size:14px;font-weight:700;color:#A33A2B;margin:0;min-height:20px}
+
+.loto{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:1.5px dashed #9DBBA9;background:var(--crema);color:#9DBBA9}
+.loto svg{width:64%;height:64%;opacity:.6}
+.loto--regalo{border:1.5px solid var(--oro);background:var(--regalo);color:var(--oro-o)}
+.loto--regalo svg,.loto--ok svg{opacity:1}
+.loto--ok{border:1.5px solid var(--verde);background:var(--verde);color:var(--oro-c)}
+.loto--nuevo{animation:estampa .7s cubic-bezier(.2,.9,.3,1.25) both}
+@keyframes estampa{from{transform:scale(1.9) rotate(-18deg);opacity:0}60%{transform:scale(.9) rotate(4deg);opacity:1}}
+
+.credito{font-size:12px;color:var(--gris);text-align:center;margin:0;padding:18px 0 4px}
+.credito a{color:inherit}
+
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--tinta);color:var(--crema);padding:12px 18px;border-radius:14px;font-weight:700;font-size:15px;z-index:60;max-width:calc(100% - 40px);text-align:center;animation:sube .3s ease both}
+@keyframes sube{from{opacity:0;transform:translate(-50%,12px)}}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

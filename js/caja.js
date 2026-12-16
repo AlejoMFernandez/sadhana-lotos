@@ -1,0 +1,214 @@
+import { rpc, NEGOCIO, msg } from './api.js';
+
+const $ = (s) => document.querySelector(s);
+const CLAVE = 'sadhana-caja-pin';
+let pin = null;
+let actual = null;       // cliente en pantalla
+let flujo = null;        // MediaStream
+let leyendo = false;
+let ultimoLeido = '';
+let ultimoT = 0;
+
+function leerPin() {
+  try { return localStorage.getItem(CLAVE) || sessionStorage.getItem(CLAVE); } catch (e) { return null; }
+}
+function guardarPin(p, recordar) {
+  try {
+    if (recordar) localStorage.setItem(CLAVE, p); else sessionStorage.setItem(CLAVE, p);
+  } catch (e) {}
+}
+function borrarPin() { try { localStorage.removeItem(CLAVE); sessionStorage.removeItem(CLAVE); } catch (e) {} }
+
+function vista(id) {
+  $('#v-pin').hidden = id !== 'pin';
+  $('#v-panel').hidden = id !== 'panel';
+}
+
+function toast(texto) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = texto; t.setAttribute('role', 'status');
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3000);
+}
+
+async function resumen() {
+  const r = await rpc('sellos_caja_resumen', { p_negocio: NEGOCIO, p_pin: pin });
+  if (r.error) throw new Error(r.error);
+  $('#r-lotos').textContent = r.lotosHoy;
+  $('#r-extra').textContent = `${r.canjesHoy} ${r.canjesHoy === 1 ? 'canje' : 'canjes'} · ${r.altasHoy} ${r.altasHoy === 1 ? 'alta' : 'altas'}`;
+  $('#r-prueba').hidden = !r.prueba;
+  return r;
+}
+
+// --- PIN ---
+$('#f-pin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const p = $('#i-pin').value.trim();
+  $('#e-pin').textContent = '';
+  if (!p) { $('#e-pin').textContent = 'Ingresá el PIN.'; return; }
+  const b = $('#b-pin'); b.disabled = true;
+  pin = p;
+  try {
+    await resumen();
+    guardarPin(p, $('#i-recordar').checked);
+    vista('panel');
+    iniciarCamara();
+    revisarURL();
+  } catch (er) {
+    pin = null;
+    $('#e-pin').textContent = msg(er);
+  } finally { b.disabled = false; }
+});
+
+// --- Cliente ---
+function pintarCliente(d, nuevo = false) {
+  actual = d;
+  const total = d.total || 10;
+  $('#cliente').hidden = false;
+  $('#c-nombre').textContent = d.nombre;
+  $('#c-dato').textContent = `${d.celular} · ${d.codigo}`;
+  $('#c-lotos').textContent = d.lotos;
+  $('#c-total').textContent = total;
+  const barra = $('#c-barra'); barra.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const s = document.createElement('span');
+    if (i < 2 && i < d.lotos) s.className = 'r'; else if (i < d.lotos) s.className = 'o';
+    if (nuevo && i === d.lotos - 1) s.classList.add('n');
+    barra.appendChild(s);
+  }
+  const completa = d.lotos >= total;
+  $('#b-sumar').disabled = completa || (d.lotoHoy && !d.prueba);
+  $('#b-sumar').textContent = completa ? 'Tarjeta completa' : (d.lotoHoy && !d.prueba) ? 'Ya sumó su loto de hoy' : '+ Sumar un loto';
+  $('#b-canjear').disabled = !completa;
+  $('#b-canjear').classList.toggle('listo', completa);
+  $('#b-canjear').textContent = completa ? `Canjear: ${d.premio}` : `Canjear premio · le ${total - d.lotos === 1 ? 'falta 1' : 'faltan ' + (total - d.lotos)}`;
+}
+function aviso(t, mal = false) { const a = $('#c-aviso'); a.textContent = t; a.classList.toggle('mal', mal); }
+
+async function buscar(dato) {
+  aviso('');
+  try {
+    const d = await rpc('sellos_caja_buscar', { p_negocio: NEGOCIO, p_pin: pin, p_dato: dato });
+    if (d.error) { if (d.error === 'pin') return salir(); throw new Error(d.error); }
+    pintarCliente(d);
+    pausarLectura();
+    $('#visor').classList.add('ok');
+    try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+    $('#cliente').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  } catch (e) {
+    toast(msg(e));
+    reanudarLectura();
+  }
+}
+
+$('#b-sumar').addEventListener('click', async () => {
+  if (!actual) return;
+  const b = $('#b-sumar'); b.disabled = true;
+  try {
+    const d = await rpc('sellos_caja_sumar', { p_negocio: NEGOCIO, p_pin: pin, p_codigo: actual.codigo });
+    if (d.error) { if (d.lotos !== undefined) pintarCliente(d); aviso(msg(d.error), true); return; }
+    pintarCliente(d, true);
+    const total = d.total || 10;
+    aviso(d.lotos >= total ? `¡Completó la tarjeta! Ya puede canjear.` : `Loto sumado · lleva ${d.lotos} de ${total}`);
+    resumen().catch(() => {});
+  } catch (e) { aviso(msg(e), true); b.disabled = false; }
+});
+
+$('#b-canjear').addEventListener('click', async () => {
+  if (!actual) return;
+  const b = $('#b-canjear'); b.disabled = true;
+  try {
+    const d = await rpc('sellos_caja_canjear', { p_negocio: NEGOCIO, p_pin: pin, p_codigo: actual.codigo });
+    if (d.error) { aviso(msg(d.error), true); return; }
+    pintarCliente(d);
+    aviso(`Premio canjeado. Arranca tarjeta nueva con ${d.lotos} lotos.`);
+    resumen().catch(() => {});
+  } catch (e) { aviso(msg(e), true); b.disabled = false; }
+});
+
+$('#b-otro').addEventListener('click', () => {
+  actual = null; $('#cliente').hidden = true; $('#visor').classList.remove('ok');
+  ultimoLeido = ''; reanudarLectura();
+  $('#visor').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+$('#f-buscar').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('#i-buscar').value.trim();
+  if (v) { buscar(v); $('#i-buscar').blur(); }
+});
+
+function salir() {
+  borrarPin(); pin = null; detenerCamara();
+  $('#i-pin').value = ''; vista('pin');
+}
+$('#b-salir').addEventListener('click', salir);
+
+// --- Cámara + lectura de QR (jsQR, funciona también en iPhone) ---
+async function iniciarCamara() {
+  if (flujo) { reanudarLectura(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) { $('#visor-txt').textContent = 'Este navegador no deja usar la cámara. Buscá por código o celular.'; return; }
+  try {
+    flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    const v = $('#video'); v.srcObject = flujo; await v.play().catch(() => {});
+    $('#visor').classList.add('activo');
+    $('#visor-txt').textContent = 'Apuntá la cámara al QR del cliente';
+    reanudarLectura();
+  } catch (e) {
+    $('#visor-txt').textContent = 'Necesitamos permiso para la cámara. Tocá "Activar cámara".';
+  }
+}
+function detenerCamara() {
+  leyendo = false;
+  if (flujo) { flujo.getTracks().forEach((t) => t.stop()); flujo = null; }
+  $('#visor').classList.remove('activo', 'ok');
+}
+function pausarLectura() { leyendo = false; }
+function reanudarLectura() { if (flujo && !leyendo) { leyendo = true; requestAnimationFrame(leer); } }
+
+const lienzo = document.getElementById('lienzo');
+const ctx = lienzo.getContext('2d', { willReadFrequently: true });
+let ultimoFrame = 0;
+function leer(t) {
+  if (!leyendo) return;
+  const v = $('#video');
+  if (t - ultimoFrame > 140 && v.readyState >= 2 && window.jsQR) {
+    ultimoFrame = t;
+    const w = 480, h = Math.round((v.videoHeight / v.videoWidth) * 480) || 360;
+    lienzo.width = w; lienzo.height = h;
+    ctx.drawImage(v, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const r = window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+    if (r && r.data) {
+      const ahora = Date.now();
+      if (r.data !== ultimoLeido || ahora - ultimoT > 4000) {
+        ultimoLeido = r.data; ultimoT = ahora;
+        leyendo = false;
+        buscar(r.data);
+        return;
+      }
+    }
+  }
+  requestAnimationFrame(leer);
+}
+$('#b-camara').addEventListener('click', iniciarCamara);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') detenerCamara();
+  else if (pin && !$('#v-panel').hidden) iniciarCamara();
+});
+
+// Si alguien abrió el QR del cliente con la cámara del celu de caja: /caja/?c=CODIGO
+function revisarURL() {
+  const c = new URLSearchParams(location.search).get('c');
+  if (c) { history.replaceState(null, '', '/caja/'); buscar(c); }
+}
+
+// --- Arranque ---
+pin = leerPin();
+if (pin) {
+  resumen().then(() => { vista('panel'); iniciarCamara(); revisarURL(); })
+    .catch((e) => { if (e.message === 'pin') borrarPin(); pin = null; vista('pin'); if (e.message !== 'pin') $('#e-pin').textContent = msg(e); });
+} else {
+  vista('pin');
+}

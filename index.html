@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tu tarjeta de lotos · Sadhana</title>
+<meta name="description" content="Un loto por cada visita. Con diez, el desayuno o la merienda corre por cuenta de Sadhana.">
+<meta property="og:title" content="Tu tarjeta de lotos · Sadhana Cafetería y Deco">
+<meta property="og:description" content="Un loto por cada visita. Con diez, te invitamos el desayuno o la merienda.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sadhana · Cafetería y Deco">
+<meta property="og:image" content="https://sadhana-lotos.vercel.app/img/og.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Tarjeta de lotos de Sadhana">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://sadhana-lotos.vercel.app/img/og.jpg?v=1">
+<meta name="theme-color" content="#396451">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sadhana">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/img/favicon.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preload" href="/fonts/cormorant-garamond-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/nunito-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('intro')) document.documentElement.classList.add('con-intro');
+</script>
+<link rel="stylesheet" href="/css/app.css?v=1">
+<link rel="stylesheet" href="/css/tarjeta.css?v=1">
+</head>
+<body>
+
+<div class="intro" aria-hidden="true">
+  <svg class="intro__loto" viewBox="0 0 100 100"><g fill="none" stroke="#C9A063" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path pathLength="1" d="M50 18C61 33 61 55 50 70C39 55 39 33 50 18Z"/><path pathLength="1" d="M50 70C35 63 27 49 29 34C42 40 49 55 50 70Z"/><path pathLength="1" d="M50 70C65 63 73 49 71 34C58 40 51 55 50 70Z"/><path pathLength="1" d="M50 71C32 72 18 63 11 51C27 49 42 57 50 71Z"/><path pathLength="1" d="M50 71C68 72 82 63 89 51C73 49 58 57 50 71Z"/><path pathLength="1" d="M27 79Q50 87 73 79"/></g></svg>
+  <div class="intro__texto script">un lugar para disfrutar y conectar</div>
+</div>
+
+<div class="app">
+  <aside class="lado">
+    <img src="/img/fachada.webp" alt="Fachada de Sadhana en El Payador 5681, Villa Bosch" width="1000" height="1000">
+    <div class="lado__pie">
+      <div class="script">te esperamos</div>
+      <div>El Payador 5681 · Villa Bosch</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ALTA -->
+    <section id="v-alta" class="vista" hidden>
+      <div class="alta__foto"><img src="/img/fachada.webp" alt="" width="1000" height="1000" fetchpriority="high"></div>
+      <div class="alta__cuerpo">
+        <div class="tarjetita">
+          <img class="logo" src="/img/logo.webp" alt="Sadhana Cafetería y Deco" width="640" height="287">
+          <h1>Tu tarjeta de lotos</h1>
+          <p>Un loto por cada visita. Con diez, te invitamos el desayuno o la merienda.</p>
+          <div class="fila-mini" id="mini-alta"></div>
+          <div class="script regalo-txt">¡ya trae 2 lotos de regalo!</div>
+        </div>
+        <form id="f-alta" class="form" novalidate>
+          <label class="campo">¿Cómo te llamás?
+            <input id="i-nombre" name="nombre" type="text" autocomplete="given-name" maxlength="40" placeholder="Tu nombre" required>
+          </label>
+          <label class="campo">Tu celular
+            <input id="i-cel" name="celular" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="11 2345 6789" required>
+          </label>
+          <p class="ayuda">Con tu celular recuperás la tarjeta si cambiás de teléfono. Si ya tenías una, ponelo y la recuperás. No mandamos publicidad.</p>
+          <p class="error" id="e-alta" role="alert"></p>
+          <button class="btn" type="submit" id="b-alta">Crear mi tarjeta</button>
+        </form>
+        <p class="credito">Sitio desarrollado por <a href="https://alejomfernandez.com.ar" target="_blank" rel="noopener">Alejo Martín Fernández</a></p>
+      </div>
+    </section>
+
+    <!-- TARJETA -->
+    <section id="v-tarjeta" class="vista" hidden>
+      <header class="saludo">
+        <div><div class="script">hola,</div><h1 id="t-nombre">—</h1></div>
+        <div class="saludo__dir">El Payador 5681<br>Villa Bosch</div>
+      </header>
+
+      <div class="carton" id="carton">
+        <div class="carton__top">
+          <img class="logo" src="/img/logo.webp" alt="Sadhana" width="640" height="287">
+          <div class="contador"><span id="t-lotos">0</span><small> / <span id="t-total">10</span></small><div>lotos</div></div>
+        </div>
+        <div class="grilla" id="grilla"></div>
+        <div class="barra"><div id="t-barra"></div></div>
+        <p class="carton__msg" id="t-msg"></p>
+      </div>
+
+      <div class="premio" id="premio" hidden>
+        <img src="/img/premio.webp" alt="Panqueque con frutas y café en Sadhana" width="1000" height="720" loading="lazy">
+        <div class="premio__cuerpo">
+          <div class="script">¡lo lograste!</div>
+          <h2>Tu desayuno te espera</h2>
+          <p id="t-premio">Café americano + 2 medialunas</p>
+          <p class="ayuda" id="t-vence"></p>
+        </div>
+      </div>
+
+      <div class="qr">
+        <div class="qr__img" id="qr" role="img" aria-label="Código QR de tu tarjeta"></div>
+        <div class="qr__txt">
+          <h2 id="qr-titulo">Mostralo en caja</h2>
+          <p>Lo escanean y el loto aparece acá, en vivo.</p>
+          <div class="qr__cod" id="t-codigo">·····</div>
+        </div>
+      </div>
+
+      <button class="btn btn--borde" id="b-inicio" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 8v6M9 11h6"/></g></svg>
+        Agregar a la pantalla de inicio
+      </button>
+      <p class="reglas">Un loto por día · los lotos duran 6 meses</p>
+      <p class="aviso-prueba" id="t-prueba" hidden>Modo prueba: la caja puede sumar varios lotos el mismo día.</p>
+      <p class="credito">Sitio desarrollado por <a href="https://alejomfernandez.com.ar" target="_blank" rel="noopener">Alejo Martín Fernández</a></p>
+    </section>
+
+    <div id="v-cargando" class="cargando"><div class="loto loto--regalo"></div></div>
+  </main>
+</div>
+
+<!-- Momento del sello -->
+<div class="sello" id="sello" hidden role="dialog" aria-modal="true" aria-labelledby="s-titulo">
+  <div class="sello__cuerpo">
+    <div class="sello__brillo" aria-hidden="true">
+      <svg viewBox="0 0 300 300"><g stroke="#E6C88E" stroke-width="3" stroke-linecap="round"><path d="M150 14v28M150 258v28M14 150h28M258 150h28M54 54l20 20M226 226l20 20M246 54l-20 20M74 226l-20 20"/></g><g fill="#E6C88E"><circle cx="92" cy="36" r="3"/><circle cx="262" cy="104" r="3.5"/><circle cx="40" cy="206" r="3"/><circle cx="214" cy="270" r="3"/></g></svg>
+      <div class="sello__loto" id="s-loto"></div>
+    </div>
+    <div class="script sello__gracias" id="s-script">gracias por volver</div>
+    <h2 id="s-titulo">¡Sumaste un loto!</h2>
+    <div class="fila-mini fila-mini--osc" id="s-mini"></div>
+    <p id="s-texto"></p>
+    <button class="btn btn--claro" id="s-cerrar" type="button">Ver mi tarjeta</button>
+  </div>
+</div>
+
+<!-- Cómo agregar en iPhone -->
+<div class="hoja" id="hoja" hidden role="dialog" aria-modal="true" aria-labelledby="h-titulo">
+  <div class="hoja__fondo" data-cerrar></div>
+  <div class="hoja__panel">
+    <button class="hoja__x" type="button" data-cerrar aria-label="Cerrar">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <h2 id="h-titulo">Tu tarjeta, a un toque</h2>
+    <ol class="pasos">
+      <li>Tocá <strong>Compartir</strong> <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></g></svg> abajo en Safari.</li>
+      <li>Elegí <strong>Agregar a inicio</strong>.</li>
+      <li>Listo: el loto de Sadhana queda en tu pantalla y abre tu tarjeta.</li>
+    </ol>
+    <button class="btn" type="button" data-cerrar>Entendido</button>
+  </div>
+</div>
+
+<script src="/js/qrcode.js?v=1"></script>
+<script type="module" src="/js/app.js?v=1"></script>
+</body>
+</html>
