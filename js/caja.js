@@ -73,19 +73,27 @@ function pintarCliente(d, nuevo = false) {
   $('#c-lotos').textContent = d.lotos;
   $('#c-total').textContent = total;
   const barra = $('#c-barra'); barra.innerHTML = '';
+  const regalo = d.completadas === 0 ? 2 : 0;
   for (let i = 0; i < total; i++) {
     const s = document.createElement('span');
-    if (i < 2 && i < d.lotos) s.className = 'r'; else if (i < d.lotos) s.className = 'o';
+    if (i < regalo && i < d.lotos) s.className = 'r'; else if (i < d.lotos) s.className = 'o';
     if (nuevo && i === d.lotos - 1) s.classList.add('n');
     barra.appendChild(s);
   }
-  const completa = d.lotos >= total;
-  $('#b-sumar').disabled = completa || (d.lotoHoy && !d.prueba);
-  $('#b-sumar').textContent = completa ? 'Tarjeta completa' : (d.lotoHoy && !d.prueba) ? 'Ya sumó su loto de hoy' : '+ Sumar un loto';
-  $('#b-canjear').disabled = !completa;
-  $('#b-canjear').classList.toggle('listo', completa);
-  $('#b-canjear').textContent = completa ? `Canjear: ${d.premio}` : `Canjear premio · le ${total - d.lotos === 1 ? 'falta 1' : 'faltan ' + (total - d.lotos)}`;
+  const lleno = d.lotos >= total;
+  $('#b-sumar').disabled = lleno || (d.lotoHoy && !d.prueba);
+  $('#b-sumar').textContent = lleno ? 'Tiene el máximo (10): que canjee' : (d.lotoHoy && !d.prueba) ? 'Ya sumó su loto de hoy' : '+ Sumar un loto';
+  // canje pedido desde el celu del cliente
+  $('#c-pedido').hidden = !d.canje;
+  if (d.canje) $('#c-pedido-nom').textContent = `${d.canje.nombre} · ${d.canje.costo} lotos`;
+  // premios que le alcanzan
+  const lista = (d.premios || premiosCache).filter((p) => p.activo !== false);
+  if (d.premios) premiosCache = d.premios;
+  const alcanza = lista.filter((p) => d.lotos >= p.costo);
+  $('#c-canjes').hidden = d.canje || !alcanza.length;
+  $('#c-premios').innerHTML = alcanza.map((p) => `<button type="button" data-premio="${p.id}">${p.nombre}<b>${p.costo} lotos</b></button>`).join('');
 }
+let premiosCache = [];
 function aviso(t, mal = false) { const a = $('#c-aviso'); a.textContent = t; a.classList.toggle('mal', mal); }
 
 async function buscar(dato) {
@@ -113,24 +121,29 @@ $('#b-sumar').addEventListener('click', async () => {
     pintarCliente(d, true);
     const total = d.total || 10;
     if (d.lotos >= total) sonarCompleta(); else sonarLoto();
-    aviso(d.lotos >= total ? `¡Completó la tarjeta! Ya puede canjear.` : `Loto sumado · lleva ${d.lotos} de ${total}`);
+    aviso(d.lotos >= total ? `Llegó al máximo (${total}). Ya puede canjear.` : `Loto sumado · tiene ${d.lotos} de ${total}`);
     resumen().catch(() => {});
   } catch (e) { aviso(msg(e), true); b.disabled = false; }
 });
 
-$('#b-canjear').addEventListener('click', async () => {
+async function canjear(premioId, boton) {
   if (!actual) return;
-  const b = $('#b-canjear'); b.disabled = true;
+  if (boton) boton.disabled = true;
   try {
-    const d = await rpc('sellos_caja_canjear', { p_negocio: NEGOCIO, p_pin: pin, p_codigo: actual.codigo });
-    if (d.error) { aviso(msg(d.error), true); return; }
+    const d = await rpc('sellos_caja_canjear_premio', { p_negocio: NEGOCIO, p_pin: pin, p_codigo: actual.codigo, p_premio: premioId });
+    if (d.error) { if (d.lotos !== undefined) pintarCliente(d); aviso(msg(d.error), true); return; }
     pintarCliente(d);
     sonarCanje();
-    aviso(`Premio canjeado. Arranca tarjeta nueva con ${d.lotos} lotos.`);
+    aviso(`Canjeado: ${d.canjeado}. Le quedan ${d.lotos} lotos.`);
     resumen().catch(() => {});
-  } catch (e) { aviso(msg(e), true); b.disabled = false; }
+  } catch (e) { aviso(msg(e), true); }
+  finally { if (boton) boton.disabled = false; }
+}
+$('#b-confirmar').addEventListener('click', (e) => canjear(null, e.currentTarget));
+$('#c-premios').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-premio]');
+  if (b && confirm(`¿Canjear "${b.firstChild.textContent}"?`)) canjear(Number(b.dataset.premio), b);
 });
-
 
 $('#b-avisar').addEventListener('click', async () => {
   if (!actual) return;
@@ -215,7 +228,7 @@ document.addEventListener('visibilitychange', () => {
 
 // Si alguien abrió el QR del cliente con la cámara del celu de caja: /caja/?c=CODIGO
 function revisarURL() {
-  const c = new URLSearchParams(location.search).get('c');
+  const q = new URLSearchParams(location.search); const c = q.get('c') || q.get('k');
   if (c) { history.replaceState(null, '', '/caja/'); buscar(c); }
 }
 

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tu tarjeta de lotos · Sadhana</title>
-<meta name="description" content="Un loto por cada visita. Con diez, el desayuno o la merienda corre por cuenta de Sadhana.">
+<meta name="description" content="Un loto por cada visita. Juntalos y canjealos por desayunos, meriendas y más en Sadhana.">
 <meta property="og:title" content="Tu tarjeta de lotos · Sadhana Cafetería y Deco">
-<meta property="og:description" content="Un loto por cada visita. Con diez, te invitamos el desayuno o la merienda.">
+<meta property="og:description" content="Un loto por cada visita. Juntalos y canjealos por premios en Sadhana.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sadhana · Cafetería y Deco">
 <meta property="og:image" content="https://sadhana-lotos.vercel.app/img/og.jpg?v=1">
@@ -30,7 +30,7 @@
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('intro')) document.documentElement.classList.add('con-intro');
 </script>
 <link rel="stylesheet" href="/css/app.css?v=2">
-<link rel="stylesheet" href="/css/tarjeta.css?v=2">
+<link rel="stylesheet" href="/css/tarjeta.css?v=3">
 </head>
 <body>
 
@@ -56,7 +56,7 @@
         <div class="tarjetita">
           <img class="logo" src="/img/logo.webp" alt="Sadhana Cafetería y Deco" width="640" height="287">
           <h1>Tu tarjeta de lotos</h1>
-          <p>Un loto por cada visita. Con diez, te invitamos el desayuno o la merienda.</p>
+          <p>Un loto por cada visita. Juntalos y canjealos por desayunos, meriendas y más.</p>
           <div class="fila-mini" id="mini-alta"></div>
           <div class="script regalo-txt">¡ya trae 2 lotos de regalo!</div>
         </div>
@@ -92,16 +92,6 @@
         <p class="carton__msg" id="t-msg"></p>
       </div>
 
-      <div class="premio" id="premio" hidden>
-        <img src="/img/premio.webp" alt="Panqueque con frutas y café en Sadhana" width="1000" height="720" loading="lazy">
-        <div class="premio__cuerpo">
-          <div class="script">¡lo lograste!</div>
-          <h2>Tu desayuno te espera</h2>
-          <p id="t-premio">Café americano + 2 medialunas</p>
-          <p class="ayuda" id="t-vence"></p>
-        </div>
-      </div>
-
       <div class="qr">
         <div class="qr__img" id="qr" role="img" aria-label="Código QR de tu tarjeta"></div>
         <div class="qr__txt">
@@ -110,6 +100,19 @@
           <div class="qr__cod" id="t-codigo">·····</div>
         </div>
       </div>
+
+      <section class="premios" id="premios" aria-labelledby="p-titulo">
+        <div class="premios__cab">
+          <div class="premios__loto" aria-hidden="true"></div>
+          <div class="premios__txt">
+            <span>Tenés</span>
+            <h2 id="p-titulo"><span id="p-lotos">0</span> lotos</h2>
+          </div>
+          <p class="premios__alcance" id="p-alcance"></p>
+        </div>
+        <div class="premios__lista" id="p-lista"></div>
+        <p class="premios__nota">Al canjear se descuentan los lotos. Elegís acá y lo confirman en caja. Máximo 10 lotos: si llegás al tope, canjeá para seguir sumando.</p>
+      </section>
 
       <div class="avisos" id="avisos" hidden>
         <div class="avisos__icono" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></g></svg></div>
@@ -124,7 +127,7 @@
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 8v6M9 11h6"/></g></svg>
         Agregar a la pantalla de inicio
       </button>
-      <p class="reglas">Un loto por día · los lotos duran 6 meses</p>
+      <p class="reglas">Un loto por día · máximo 10 · los lotos duran 6 meses</p>
       <p class="aviso-prueba" id="t-prueba" hidden>Modo prueba: la caja puede sumar varios lotos el mismo día.</p>
       <p class="credito">Sitio desarrollado por <a href="https://alejomfernandez.com.ar" target="_blank" rel="noopener">Alejo Martín Fernández</a></p>
     </section>
@@ -148,6 +151,30 @@
   </div>
 </div>
 
+<!-- Canje de un premio -->
+<div class="hoja hoja--canje" id="h-canje" hidden role="dialog" aria-modal="true" aria-labelledby="k-nombre">
+  <div class="hoja__fondo" data-cerrar-canje></div>
+  <div class="hoja__panel">
+    <div class="hoja__asa" aria-hidden="true"></div>
+    <div class="canje__foto"><img id="k-foto" src="" alt="" width="480" height="480"></div>
+    <div class="script canje__script">¡a disfrutar!</div>
+    <h2 id="k-nombre">Premio</h2>
+    <div class="canje__ticket">
+      <div class="canje__qr" id="k-qr" role="img" aria-label="Código QR del canje"></div>
+      <div class="canje__txt">
+        <strong>Mostrá esto en caja</strong>
+        <span>Lo confirman y se descuentan los lotos.</span>
+        <b id="k-cod">C-0000</b>
+      </div>
+    </div>
+    <div class="canje__datos">
+      <div><strong id="k-costo">−8 lotos</strong><span id="k-quedan">te quedan 0</span></div>
+      <div><strong id="k-reloj">15:00</strong><span>minutos para usarlo</span></div>
+    </div>
+    <button class="enlace-gris" type="button" id="k-cancelar">Cancelar y elegir otro</button>
+  </div>
+</div>
+
 <!-- Cómo agregar en iPhone -->
 <div class="hoja" id="hoja" hidden role="dialog" aria-modal="true" aria-labelledby="h-titulo">
   <div class="hoja__fondo" data-cerrar></div>
@@ -167,6 +194,6 @@
 </div>
 
 <script src="/js/qrcode.js?v=1"></script>
-<script type="module" src="/js/app.js?v=2"></script>
+<script type="module" src="/js/app.js?v=3"></script>
 </body>
 </html>

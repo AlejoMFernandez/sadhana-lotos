@@ -60,6 +60,7 @@ function pintarQR(codigo) {
 
 function pintarTarjeta(d, nuevos = 0) {
   const total = d.total || 10;
+  const minimo = d.minimo || total;
   $('#t-nombre').textContent = d.nombre;
   $('#t-lotos').textContent = d.lotos;
   $('#t-total').textContent = total;
@@ -67,51 +68,135 @@ function pintarTarjeta(d, nuevos = 0) {
   $('#t-barra').style.width = Math.min(100, (d.lotos / total) * 100) + '%';
   const grilla = $('#grilla');
   grilla.innerHTML = '';
+  const regalo = d.completadas === 0 ? 2 : 0; // los 2 dorados son los de bienvenida
   for (let i = 0; i < total; i++) {
     const c = document.createElement('div');
-    c.className = 'loto' + (i < 2 && i < d.lotos ? ' loto--regalo' : i < d.lotos ? ' loto--ok' : '');
+    c.className = 'loto' + (i < regalo && i < d.lotos ? ' loto--regalo' : i < d.lotos ? ' loto--ok' : '');
     if (nuevos && i >= d.lotos - nuevos && i < d.lotos) { c.classList.add('loto--nuevo'); c.style.animationDelay = (i - (d.lotos - nuevos)) * 0.12 + 's'; }
     c.innerHTML = LOTO;
     grilla.appendChild(c);
   }
-  const faltan = total - d.lotos;
-  const completa = faltan <= 0;
-  $('#t-msg').innerHTML = completa
-    ? '¡Tarjeta completa! Mostrá tu QR en caja para canjear el premio.'
-    : `Te ${faltan === 1 ? 'falta' : 'faltan'} <strong>${faltan} ${faltan === 1 ? 'loto' : 'lotos'}</strong> para tu <strong>desayuno o merienda</strong> de regalo`;
-  $('#premio').hidden = !completa;
-  $('#t-premio').textContent = d.premio;
-  $('#t-vence').textContent = d.premioVence ? 'Vence el ' + new Date(d.premioVence).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' }) : '';
-  $('#qr-titulo').textContent = completa ? 'Mostralo para canjear' : 'Mostralo en caja';
+  const faltan = minimo - d.lotos;
+  $('#t-msg').innerHTML = d.lotos >= total
+    ? '<strong>¡Llegaste al máximo!</strong> Canjeá un premio para seguir sumando lotos.'
+    : faltan <= 0
+      ? `<strong>¡Ya podés canjear!</strong> <a href="#premios">Mirá los premios</a> o seguí juntando hasta ${total}.`
+      : `Te ${faltan === 1 ? 'falta' : 'faltan'} <strong>${faltan} ${faltan === 1 ? 'loto' : 'lotos'}</strong> para tu primer premio`;
+  $('#qr-titulo').textContent = 'Mostralo en caja';
   $('#t-prueba').hidden = !d.prueba;
   if (!estado || estado.codigo !== d.codigo) pintarQR(d.codigo);
+  pintarPremios(d);
   document.title = `${d.lotos}/${total} lotos · Sadhana`;
 }
 
-function momentoSello(d, antes) {
+// --- Catálogo de premios ---
+let premios = [];
+async function cargarPremios() {
+  try { premios = await rpc('sellos_premios', { p_negocio: NEGOCIO }); } catch (e) { premios = []; }
+  if (estado) pintarPremios(estado);
+}
+function pintarPremios(d) {
+  const box = $('#premios');
+  if (!premios.length) { box.hidden = true; return; }
+  box.hidden = false;
+  $('.premios__loto').innerHTML = LOTO;
+  $('#p-lotos').textContent = d.lotos;
+  const alcanzan = premios.filter((p) => d.lotos >= p.costo).length;
+  const min = Math.min(...premios.map((p) => p.costo));
+  $('#p-alcance').innerHTML = alcanzan
+    ? `Te alcanza para <strong>${alcanzan} ${alcanzan === 1 ? 'premio' : 'premios'}</strong>`
+    : `Los premios arrancan en <strong>${min} lotos</strong>`;
+  $('#p-lista').innerHTML = premios.map((p) => {
+    const ok = d.lotos >= p.costo, f = p.costo - d.lotos;
+    const pedido = d.canje && d.canje.premioId === p.id;
+    return `<div class="prem ${ok ? 'prem--ok' : ''} ${pedido ? 'prem--pedido' : ''}">
+      <img src="${p.foto || '/img/icon-192.png'}" alt="" width="64" height="64" loading="lazy">
+      <div class="prem__info"><b>${esc(p.nombre)}</b>${p.detalle ? `<small>${esc(p.detalle)}</small>` : ''}
+        <div class="prem__fila"><span class="prem__costo">${p.costo} lotos</span><span class="prem__estado">${pedido ? 'Pedido: mostralo en caja' : ok ? '¡Te alcanza!' : f === 1 ? 'te falta 1' : 'te faltan ' + f}</span></div>
+      </div>
+      <button type="button" class="prem__btn" data-premio="${p.id}" ${ok ? '' : 'disabled'}>${pedido ? 'Ver' : ok ? 'Canjear' : f + ' más'}</button>
+    </div>`;
+  }).join('');
+}
+const esc = (t) => String(t).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+let relojCanje = null;
+function abrirCanje(d) {
+  const k = d.canje;
+  if (!k) return;
+  const p = premios.find((x) => x.id === k.premioId) || {};
+  $('#k-foto').src = p.foto || '/img/premio.webp';
+  $('#k-foto').alt = k.nombre;
+  $('#k-nombre').textContent = k.nombre;
+  $('#k-cod').textContent = k.codigo;
+  $('#k-costo').textContent = `−${k.costo} lotos`;
+  $('#k-quedan').textContent = `te quedan ${d.lotos - k.costo}`;
+  const qr = qrcode(0, 'M'); qr.addData(ORIGEN + '/caja/?k=' + d.codigo); qr.make();
+  $('#k-qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  const svg = $('#k-qr svg'); if (svg) { svg.removeAttribute('width'); svg.removeAttribute('height'); svg.querySelectorAll('path').forEach((x) => x.setAttribute('fill', '#2B3A33')); }
+  const fin = new Date(k.vence).getTime();
+  clearInterval(relojCanje);
+  const tic = () => {
+    const r = Math.max(0, fin - Date.now());
+    $('#k-reloj').textContent = `${Math.floor(r / 60000)}:${String(Math.floor((r % 60000) / 1000)).padStart(2, '0')}`;
+    if (r <= 0) { clearInterval(relojCanje); cerrarCanje(); refrescar(); toast('Se venció el canje. Podés pedirlo de nuevo.'); }
+  };
+  tic(); relojCanje = setInterval(tic, 1000);
+  $('#h-canje').hidden = false;
+}
+function cerrarCanje() { clearInterval(relojCanje); $('#h-canje').hidden = true; }
+
+$('#p-lista').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-premio]');
+  if (!b || b.disabled) return;
+  const id = Number(b.dataset.premio);
+  if (estado.canje && estado.canje.premioId === id) return abrirCanje(estado);
+  b.disabled = true; b.textContent = '…';
+  try {
+    const d = await rpc('sellos_canje_pedir', { p_token: token, p_premio: id });
+    estado = d; pintarTarjeta(d); abrirCanje(d);
+  } catch (er) {
+    toast(er.message === 'faltan' ? 'Todavía no te alcanzan los lotos.' : msg(er));
+    pintarPremios(estado);
+  }
+});
+$('#h-canje').addEventListener('click', (e) => { if (e.target.closest('[data-cerrar-canje]')) cerrarCanje(); });
+$('#k-cancelar').addEventListener('click', async () => {
+  try { const d = await rpc('sellos_canje_cancelar', { p_token: token }); estado = d; pintarTarjeta(d); } catch (e) {}
+  cerrarCanje();
+});
+
+function momentoSello(d, antes, canjeAntes) {
   const total = d.total || 10;
-  const canje = d.lotos < antes; // pasó de completa a tarjeta nueva
+  const minimo = d.minimo || total;
+  const canje = d.lotos < antes;
   $('#s-loto').innerHTML = LOTO;
-  filaMini($('#s-mini'), d.lotos, total);
+  filaMini($('#s-mini'), d.lotos, total, d.completadas === 0 ? 2 : 0);
   if (canje) {
     $('#s-script').textContent = '¡que lo disfrutes!';
     $('#s-titulo').textContent = 'Premio canjeado';
-    $('#s-texto').textContent = `Arrancás una tarjeta nueva, otra vez con ${d.lotos} lotos de regalo.`;
+    $('#s-texto').innerHTML = `${canjeAntes ? esc(canjeAntes.nombre) + '. ' : ''}Te ${d.lotos === 1 ? 'queda' : 'quedan'} <strong>${d.lotos} ${d.lotos === 1 ? 'loto' : 'lotos'}</strong> para seguir sumando.`;
   } else if (d.lotos >= total) {
     $('#s-script').textContent = '¡lo lograste!';
-    $('#s-titulo').textContent = '¡Tarjeta completa!';
-    $('#s-texto').textContent = `Tu ${d.premio.toLowerCase()} te espera. Mostrá tu QR en caja para canjearlo.`;
+    $('#s-titulo').textContent = '¡Llenaste la tarjeta!';
+    $('#s-texto').textContent = `Tenés ${total} lotos, el máximo. Elegí tu premio y canjealo en caja.`;
+  } else if (d.lotos >= minimo && antes < minimo) {
+    $('#s-script').textContent = '¡ya podés canjear!';
+    $('#s-titulo').textContent = '¡Sumaste un loto!';
+    $('#s-texto').innerHTML = `Tenés <strong>${d.lotos} lotos</strong>: ya te alcanza para un premio. Canjealo ahora o seguí juntando.`;
   } else {
-    const f = total - d.lotos;
+    const f = minimo - d.lotos;
     $('#s-script').textContent = 'gracias por volver';
     $('#s-titulo').textContent = '¡Sumaste un loto!';
-    $('#s-texto').innerHTML = `Llevás <strong>${d.lotos} de ${total}</strong>. ${f === 1 ? 'Una visita más' : f + ' visitas más'} y el desayuno corre por nuestra cuenta.`;
+    $('#s-texto').innerHTML = f > 0
+      ? `Tenés <strong>${d.lotos} de ${total}</strong>. ${f === 1 ? 'Una visita más' : f + ' visitas más'} y canjeás tu primer premio.`
+      : `Tenés <strong>${d.lotos} lotos</strong>. Mirá los premios que te alcanzan.`;
   }
   const s = $('#sello');
   s.hidden = false;
   s.querySelectorAll('.sello__loto, .sello__brillo > svg').forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
   try { navigator.vibrate && navigator.vibrate([40, 60, 120]); } catch (e) {}
-  setTimeout(() => { if (canje) sonarCanje(); else if (d.lotos >= total) sonarCompleta(); else sonarLoto(); }, 120);
+  setTimeout(() => { if (canje) sonarCanje(); else if (d.lotos >= total || (d.lotos >= minimo && antes < minimo)) sonarCompleta(); else sonarLoto(); }, 120);
   $('#s-cerrar').focus({ preventScroll: true });
 }
 
@@ -133,10 +218,12 @@ async function refrescar(primera = false) {
     }
     if (d.version !== estado.version) {
       const antes = estado.lotos;
+      const canjeAntes = estado.canje;
       const nuevos = d.lotos > antes ? d.lotos - antes : 0;
       pintarTarjeta(d, nuevos);
       estado = d;
-      if (d.lotos !== antes) momentoSello(d, antes);
+      if (!d.canje && !$('#h-canje').hidden) cerrarCanje();
+      if (d.lotos !== antes) momentoSello(d, antes, canjeAntes);
     }
   } catch (e) {
     if (e.message === 'tarjeta') {
@@ -192,7 +279,7 @@ $('#f-alta').addEventListener('submit', async (ev) => {
 
 $('#s-cerrar').addEventListener('click', cerrarSello);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!$('#sello').hidden) cerrarSello(); if (!$('#hoja').hidden) $('#hoja').hidden = true; }
+  if (e.key === 'Escape') { if (!$('#sello').hidden) cerrarSello(); if (!$('#hoja').hidden) $('#hoja').hidden = true; if (!$('#h-canje').hidden) cerrarCanje(); }
 });
 
 // --- Agregar a inicio ---
@@ -288,6 +375,7 @@ if (document.documentElement.classList.contains('con-intro')) {
   try { sessionStorage.setItem('intro', '1'); } catch (e) {}
   setTimeout(() => document.documentElement.classList.remove('con-intro'), 2000);
 }
+cargarPremios();
 token = leerToken();
 if (token) { refrescar(true).then(arrancarSondeo); }
 else mostrarAlta();

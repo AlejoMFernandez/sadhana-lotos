@@ -9,7 +9,7 @@
 <link rel="icon" href="/img/favicon.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/app.css?v=2">
-<link rel="stylesheet" href="/css/caja.css?v=3">
+<link rel="stylesheet" href="/css/caja.css?v=4">
 </head>
 <body>
 <main class="caja">
@@ -62,7 +62,15 @@
       <div class="cliente__barra" id="c-barra"></div>
       <p class="cliente__aviso" id="c-aviso" role="status"></p>
       <button class="btn" id="b-sumar" type="button">+ Sumar un loto</button>
-      <button class="btn btn--borde" id="b-canjear" type="button">Canjear premio</button>
+      <div class="pedido" id="c-pedido" hidden>
+        <span>Quiere canjear</span>
+        <strong id="c-pedido-nom"></strong>
+        <button class="btn" id="b-confirmar" type="button">Confirmar canje</button>
+      </div>
+      <div class="canjes" id="c-canjes" hidden>
+        <span class="canjes__tit">Canjear un premio</span>
+        <div class="canjes__lista" id="c-premios"></div>
+      </div>
       <button class="btn btn--borde" id="b-avisar" type="button" hidden>Mandarle un recordatorio al celu</button>
       <button class="enlace" id="b-otro" type="button">Escanear otro cliente</button>
     </div>
@@ -71,6 +79,6 @@
   </section>
 </main>
 <script src="/js/jsqr.js?v=1" defer></script>
-<script type="module" src="/js/caja.js?v=2"></script>
+<script type="module" src="/js/caja.js?v=3"></script>
 </body>
 </html>

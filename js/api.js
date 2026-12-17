@@ -28,7 +28,11 @@ export const MENSAJES = {
   bloqueado: 'Demasiados intentos. Esperá 5 minutos.',
   cliente: 'No encontramos esa tarjeta.',
   hoy: 'Ya sumó su loto de hoy.',
-  completa: 'Tarjeta completa: toca canjear el premio.',
+  completa: 'Tiene 10 lotos, el máximo: que canjee un premio.',
+  faltan: 'No le alcanzan los lotos para ese premio.',
+  premio: 'Ese premio ya no está disponible.',
+  sin_canje: 'No tiene un canje pedido.',
+  costo: 'El costo tiene que ser entre 1 y 10 lotos.',
   incompleta: 'Todavía no completó la tarjeta.',
   negocio: 'Negocio no configurado.',
   error: 'Algo salió mal. Probá de nuevo.'

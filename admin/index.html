@@ -9,7 +9,7 @@
 <link rel="icon" href="/img/favicon.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/app.css?v=2">
-<link rel="stylesheet" href="/css/admin.css?v=1">
+<link rel="stylesheet" href="/css/admin.css?v=3">
 </head>
 <body>
 
@@ -34,6 +34,7 @@
     <a href="#inicio" class="activo" data-ir="inicio">Inicio</a>
     <a href="#clientes" data-ir="clientes">Clientes</a>
     <a href="/caja/">Escanear (caja)</a>
+    <button type="button" id="n-premios">Premios</button>
     <button type="button" id="n-avisos">Avisos</button>
     <a href="/cartel/" target="_blank" rel="noopener">Cartel del mostrador</a>
     <div class="lateral__pie">
@@ -75,7 +76,7 @@
         <input type="search" id="buscar" placeholder="Buscar por nombre, celular o código" autocomplete="off" aria-label="Buscar clientes">
         <div class="chips" role="group" aria-label="Filtros">
           <button type="button" class="chip activo" data-f="todos">Todos</button>
-          <button type="button" class="chip" data-f="premio">Premio listo</button>
+          <button type="button" class="chip" data-f="premio">Pueden canjear</button>
           <button type="button" class="chip" data-f="inactivos">Sin venir +15 días</button>
           <button type="button" class="chip" data-f="avisos">Con avisos</button>
         </div>
@@ -102,6 +103,29 @@
   </div>
 </div>
 
+<!-- Canjear (elegir premio) -->
+<div class="modal" id="m-canje" hidden role="dialog" aria-modal="true" aria-labelledby="c-tit">
+  <div class="modal__fondo" data-cerrar></div>
+  <div class="modal__panel">
+    <button class="modal__x" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <h2 id="c-tit">Canjear un premio</h2>
+    <p class="ayuda" id="c-sub"></p>
+    <div class="elegir" id="c-elegir"></div>
+  </div>
+</div>
+
+<!-- Premios (editar catálogo) -->
+<div class="modal" id="m-premios" hidden role="dialog" aria-modal="true" aria-labelledby="pr-tit">
+  <div class="modal__fondo" data-cerrar></div>
+  <div class="modal__panel modal__panel--ancho">
+    <button class="modal__x" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <h2 id="pr-tit">Premios</h2>
+    <p class="ayuda">Lo que los clientes pueden canjear con sus lotos (máximo 10). Los cambios se ven al instante en las tarjetas.</p>
+    <div class="ed-lista" id="pr-lista"></div>
+    <button class="btn btn--borde" type="button" id="pr-agregar">+ Agregar premio</button>
+  </div>
+</div>
+
 <!-- Aviso a todos -->
 <div class="modal" id="m-avisos" hidden role="dialog" aria-modal="true" aria-labelledby="a-tit">
   <div class="modal__fondo" data-cerrar></div>
@@ -123,6 +147,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/admin.js?v=1"></script>
+<script type="module" src="/js/admin.js?v=2"></script>
 </body>
 </html>

@@ -47,8 +47,8 @@ async function cargarResumen() {
   const stats = [
     ['Clientes', r.clientes, `+${r.nuevosSemana} esta semana`, 'var(--tinta)'],
     ['Lotos hoy', r.lotosHoy, `${r.lotosSemana} en la semana`, 'var(--verde)'],
-    ['Premios listos', r.premiosListos, 'esperan canje', 'var(--oro-o)'],
-    ['Canjes del mes', r.canjesMes, r.canjesMes === 1 ? '1 desayuno' : `${r.canjesMes} desayunos`, 'var(--tinta)'],
+    ['Pueden canjear', r.premiosListos, `tienen ${r.minimo} lotos o más`, 'var(--oro-o)'],
+    ['Canjes del mes', r.canjesMes, r.canjesMes === 1 ? '1 premio entregado' : `${r.canjesMes} premios entregados`, 'var(--tinta)'],
     ['Con avisos', r.conAvisos, `${pct}% de los clientes`, 'var(--verde)']
   ];
   $('#stats').innerHTML = stats.map(([t, n, d, c], i) =>
@@ -68,26 +68,27 @@ async function cargarClientes() {
   pintarHoy();
 }
 
-function segmentos(l, total) {
+function segmentos(l, total, regalo = 2) {
   let h = '';
-  for (let i = 0; i < total; i++) h += `<i class="${i < 2 && i < l ? 'r' : i < l ? 'o' : ''}"></i>`;
+  for (let i = 0; i < total; i++) h += `<i class="${i < regalo && i < l ? 'r' : i < l ? 'o' : ''}"></i>`;
   return h;
 }
 
 function filaHTML(c, total) {
-  const completa = c.lotos >= total;
-  const viejo = diasDesde(c.ultimoMov) > 15 && !completa;
+  const minimo = resumenD?.minimo || total;
+  const lleno = c.lotos >= total;
+  const puede = c.lotos >= minimo;
+  const viejo = diasDesde(c.ultimoMov) > 15 && !lleno;
   const bloqueadoHoy = c.lotoHoy && !(resumenD && resumenD.prueba);
   return `<div class="tabla__fila" role="row" data-cod="${c.codigo}">
-    <div class="cli" role="cell"><b>${esc(c.nombre)}</b><small>${celu(c.celular)} · ${c.codigo}</small></div>
-    <div class="lotos" role="cell"><div class="lotos__seg" aria-hidden="true">${segmentos(c.lotos, total)}</div><strong>${c.lotos}/${total}</strong></div>
-    <div class="prem" role="cell">${c.completadas} ${c.completadas === 1 ? 'premio' : 'premios'}</div>
+    <div class="cli" role="cell"><b>${esc(c.nombre)}</b><small>${celu(c.celular)} · ${c.codigo}${c.canje ? ' · <span class="av-si">pidió ' + esc(c.canje.nombre) + '</span>' : ''}</small></div>
+    <div class="lotos" role="cell"><div class="lotos__seg" aria-hidden="true">${segmentos(c.lotos, total, c.completadas === 0 ? 2 : 0)}</div><strong>${c.lotos}/${total}</strong></div>
+    <div class="prem" role="cell">${c.completadas} ${c.completadas === 1 ? 'canje' : 'canjes'}</div>
     <div class="ult ${viejo ? 'viejo' : ''}" role="cell">${hace(c.ultimoMov)}</div>
     <div class="av ${c.avisos ? 'av-si' : 'av-no'}" role="cell">${c.avisos ? 'Avisos sí' : 'Avisos no'}</div>
     <div class="acc" role="cell">
-      ${completa
-        ? `<button type="button" class="canjear" data-acc="canjear">Canjear premio</button>`
-        : `<button type="button" class="sumar" data-acc="sumar" ${bloqueadoHoy ? 'disabled title="Ya sumó su loto de hoy"' : ''}>${bloqueadoHoy ? 'Ya sumó hoy' : '+1 loto'}</button>`}
+      ${lleno ? '' : `<button type="button" class="sumar" data-acc="sumar" ${bloqueadoHoy ? 'disabled title="Ya sumó su loto de hoy"' : ''}>${bloqueadoHoy ? 'Ya sumó hoy' : '+1 loto'}</button>`}
+      ${puede ? `<button type="button" class="canjear" data-acc="canjear">${c.canje ? 'Confirmar canje' : 'Canjear'}</button>` : ''}
       ${c.avisos ? '<button type="button" data-acc="recordar">Recordar</button>' : ''}
       <button type="button" data-acc="historial">Historial</button>
     </div>
@@ -99,7 +100,7 @@ function filtrados() {
   const q = busqueda.trim().toLowerCase();
   const qd = q.replace(/\D/g, '');
   return clientes.filter((c) => {
-    if (filtro === 'premio' && c.lotos < total) return false;
+    if (filtro === 'premio' && c.lotos < (resumenD?.minimo || total)) return false;
     if (filtro === 'inactivos' && !(diasDesde(c.ultimoMov) > 15 && c.lotos < total)) return false;
     if (filtro === 'avisos' && !c.avisos) return false;
     if (!q) return true;
@@ -118,22 +119,20 @@ function pintarTabla(resaltar) {
 
 function pintarHoy() {
   const total = resumenD?.total || 10;
+  const minimo = resumenD?.minimo || total;
   const items = [];
   clientes.forEach((c) => {
     const n = esc(c.nombre.split(' ')[0]);
-    if (c.lotos >= total) {
-      const v = c.premioVence ? Math.ceil((new Date(c.premioVence) - Date.now()) / DIA) : null;
-      items.push({ p: 0, c: 'var(--oro)', t: `<strong>${n}</strong> · premio listo${v !== null && v <= 5 ? `, vence en ${v} ${v === 1 ? 'día' : 'días'}` : ''}`, a: 'Canjear', acc: 'canjear', cod: c.codigo });
-    } else if (total - c.lotos === 1) {
-      items.push({ p: 1, c: 'var(--verde)', t: `<strong>${n}</strong> · le falta 1 loto`, a: '+1 loto', acc: 'sumar', cod: c.codigo });
-    } else if (diasDesde(c.ultimoMov) > 15 && diasDesde(c.ultimoMov) < 120) {
-      items.push({ p: 2, c: '#A33A2B', t: `<strong>${n}</strong> · ${Math.floor(diasDesde(c.ultimoMov))} días sin venir · ${c.lotos}/${total}`, a: c.avisos ? 'Recordar' : '', acc: 'recordar', cod: c.codigo });
-    }
+    if (c.canje) items.push({ p: 0, c: 'var(--verde)', t: `<strong>${n}</strong> · pidió ${esc(c.canje.nombre)}`, a: 'Confirmar', acc: 'canjear', cod: c.codigo });
+    else if (c.lotos >= total) items.push({ p: 1, c: 'var(--oro)', t: `<strong>${n}</strong> · llegó al máximo, que canjee`, a: 'Canjear', acc: 'canjear', cod: c.codigo });
+    else if (c.lotos >= minimo) items.push({ p: 2, c: 'var(--oro)', t: `<strong>${n}</strong> · tiene ${c.lotos} lotos, puede canjear`, a: 'Canjear', acc: 'canjear', cod: c.codigo });
+    else if (minimo - c.lotos === 1) items.push({ p: 3, c: 'var(--verde)', t: `<strong>${n}</strong> · le falta 1 loto para canjear`, a: '+1 loto', acc: 'sumar', cod: c.codigo });
+    else if (diasDesde(c.ultimoMov) > 15 && diasDesde(c.ultimoMov) < 120) items.push({ p: 4, c: '#A33A2B', t: `<strong>${n}</strong> · ${Math.floor(diasDesde(c.ultimoMov))} días sin venir · ${c.lotos}/${total}`, a: c.avisos ? 'Recordar' : '', acc: 'recordar', cod: c.codigo });
   });
   items.sort((a, b) => a.p - b.p);
   $('#hoy').innerHTML = items.length
     ? items.slice(0, 6).map((i) => `<li data-cod="${i.cod}"><i style="background:${i.c}"></i><div>${i.t}</div>${i.a ? `<button type="button" data-acc="${i.acc}">${i.a}</button>` : ''}</li>`).join('')
-    : '<li class="nada">Nada pendiente por ahora. Los premios listos y quienes hace mucho que no vienen van a aparecer acá.</li>';
+    : '<li class="nada">Nada pendiente por ahora. Los canjes pedidos, quienes pueden canjear y quienes hace mucho que no vienen van a aparecer acá.</li>';
 }
 
 // ---------- Acciones ----------
@@ -148,13 +147,9 @@ async function accion(acc, cod, boton) {
       if (d.error) { toast(msg(d.error)); return; }
       const total = d.total || 10;
       d.lotos >= total ? sonarCompleta() : sonarLoto();
-      toast(d.lotos >= total ? `${c.nombre} completó la tarjeta 🎉` : `Loto sumado a ${c.nombre} · ${d.lotos}/${total}`);
+      toast(d.lotos >= total ? `${c.nombre} llegó al máximo: ya puede canjear` : `Loto sumado a ${c.nombre} · ${d.lotos}/${total}`);
     } else if (acc === 'canjear') {
-      if (!confirm(`¿Canjear el premio de ${c.nombre}? (${resumenD?.premio || 'premio'})`)) return;
-      const d = await llamar('sellos_caja_canjear', { p_codigo: cod });
-      if (d.error) { toast(msg(d.error)); return; }
-      sonarCanje();
-      toast(`Premio canjeado. ${c.nombre} arranca con ${d.lotos} lotos.`);
+      return abrirCanje(c);
     } else if (acc === 'recordar') {
       const d = await llamar('sellos_caja_avisar', { p_codigo: cod });
       if (d.error) { toast(d.error === 'sin_avisos' ? `${c.nombre} no activó los avisos.` : msg(d.error)); return; }
@@ -173,7 +168,7 @@ document.addEventListener('click', (e) => {
   if (cod) accion(b.dataset.acc, cod, b);
 });
 
-const NOMBRES = { alta: 'Se sumó · lotos de regalo', loto: 'Sumó un loto', canje: 'Canjeó el premio', vencido: 'Se vencieron los lotos' };
+const NOMBRES = { alta: 'Se sumó · lotos de regalo', loto: 'Sumó un loto', canje: 'Canjeó', vencido: 'Se vencieron los lotos' };
 async function historial(c) {
   $('#h-nom').textContent = c.nombre;
   $('#h-dato').textContent = `${celu(c.celular)} · ${c.codigo} · ${c.visitas} ${c.visitas === 1 ? 'visita' : 'visitas'} · cliente desde ${new Date(c.desde).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })}`;
@@ -182,7 +177,7 @@ async function historial(c) {
   try {
     const d = await llamar('sellos_admin_historial', { p_codigo: c.codigo });
     $('#h-lista').innerHTML = (d.movimientos || []).map((m) =>
-      `<li><div>${NOMBRES[m.tipo] || m.tipo} <small>(queda en ${m.lotos})</small></div><span>${new Date(m.fecha).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></li>`).join('') || '<li>Sin movimientos.</li>';
+      `<li><div>${NOMBRES[m.tipo] || m.tipo}${m.detalle ? ': ' + esc(m.detalle) : ''} <small>(queda en ${m.lotos})</small></div><span>${new Date(m.fecha).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></li>`).join('') || '<li>Sin movimientos.</li>';
   } catch (e) { $('#h-lista').innerHTML = `<li>${msg(e)}</li>`; }
 }
 
@@ -219,6 +214,74 @@ $('#f-avisos').addEventListener('submit', async (e) => {
     toast(`Aviso enviado a ${d.enviados} ${d.enviados === 1 ? 'cliente' : 'clientes'}`);
   } catch (er) { $('#e-avisos').textContent = msg(er); }
   finally { b.disabled = false; }
+});
+
+
+// ---------- Canjear desde el panel ----------
+async function abrirCanje(c) {
+  const premios = (resumenD?.premios || []);
+  $('#c-tit').textContent = `Canjear · ${c.nombre}`;
+  $('#c-sub').textContent = c.canje ? `Pidió ${c.canje.nombre} desde su celu. Confirmalo o elegí otro.` : `Tiene ${c.lotos} lotos. Elegí el premio que se lleva.`;
+  $('#c-elegir').innerHTML = (c.canje ? `<button type="button" class="pedido-ok" data-canje="pedido"><span>Confirmar: ${esc(c.canje.nombre)}</span><b>${c.canje.costo} lotos</b></button>` : '') +
+    premios.map((p) => `<button type="button" data-canje="${p.id}" ${c.lotos >= p.costo ? '' : 'disabled'}><img src="${p.foto || '/img/icon-192.png'}" alt=""><span>${esc(p.nombre)}</span><b>${p.costo} lotos</b></button>`).join('');
+  $('#c-elegir').dataset.cod = c.codigo;
+  abrir('#m-canje');
+}
+$('#c-elegir').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-canje]');
+  if (!b || b.disabled) return;
+  const cod = $('#c-elegir').dataset.cod;
+  const c = clientes.find((x) => x.codigo === cod);
+  b.disabled = true;
+  try {
+    const d = await llamar('sellos_caja_canjear_premio', { p_codigo: cod, p_premio: b.dataset.canje === 'pedido' ? null : Number(b.dataset.canje) });
+    if (d.error) { toast(msg(d.error)); return; }
+    sonarCanje();
+    cerrar($('#m-canje'));
+    toast(`${c ? c.nombre : 'Cliente'} canjeó ${d.canjeado}. Le quedan ${d.lotos} lotos.`);
+    await Promise.all([cargarResumen(), cargarClientes()]);
+    pintarTabla(cod);
+  } catch (er) { if (er.message !== 'pin') toast(msg(er)); }
+  finally { b.disabled = false; }
+});
+
+// ---------- Catálogo de premios ----------
+let premiosEd = [];
+function filaPremio(p) {
+  return `<form class="ed ${p.activo === false ? 'off' : ''}" data-id="${p.id ?? ''}">
+    <label>Premio<input type="text" name="nombre" maxlength="60" value="${esc(p.nombre || '')}" placeholder="Ej: Café + medialuna" required></label>
+    <label>Lotos<input type="number" name="costo" min="1" max="10" value="${p.costo ?? 8}" inputmode="numeric"></label>
+    <button type="submit">Guardar</button>
+    <label class="ed__det">Detalle<input type="text" name="detalle" maxlength="90" value="${esc(p.detalle || '')}" placeholder="Qué incluye"></label>
+    <label class="ed__act"><input type="checkbox" name="activo" ${p.activo === false ? '' : 'checked'}> Visible</label>
+  </form>`;
+}
+async function abrirPremios() {
+  const d = await llamar('sellos_admin_premios');
+  premiosEd = d.premios || [];
+  $('#pr-lista').innerHTML = premiosEd.map(filaPremio).join('');
+  abrir('#m-premios');
+}
+$('#n-premios').addEventListener('click', () => abrirPremios().catch((e) => toast(msg(e))));
+$('#pr-agregar').addEventListener('click', () => {
+  $('#pr-lista').insertAdjacentHTML('beforeend', filaPremio({ costo: 8 }));
+  $('#pr-lista').lastElementChild.querySelector('input').focus();
+});
+$('#pr-lista').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, fd = new FormData(f);
+  const b = f.querySelector('button'); b.disabled = true; b.textContent = '…';
+  try {
+    const d = await llamar('sellos_admin_premio_guardar', {
+      p_id: f.dataset.id ? Number(f.dataset.id) : null, p_nombre: fd.get('nombre'), p_detalle: fd.get('detalle'),
+      p_costo: Number(fd.get('costo')), p_activo: fd.get('activo') === 'on' });
+    if (d.error) { toast(msg(d.error)); return; }
+    premiosEd = d.premios;
+    $('#pr-lista').innerHTML = premiosEd.map(filaPremio).join('');
+    toast('Premio guardado');
+    cargarResumen().catch(() => {});
+  } catch (er) { if (er.message !== 'pin') toast(msg(er)); }
+  finally { b.disabled = false; b.textContent = 'Guardar'; }
 });
 
 // ---------- Filtros y navegación ----------
