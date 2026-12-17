@@ -1,0 +1,263 @@
+import { rpc, NEGOCIO, msg } from './api.js';
+import { sonarLoto, sonarCompleta, sonarCanje } from './sonido.js?v=2';
+
+const $ = (s) => document.querySelector(s);
+const CLAVE = 'sadhana-caja-pin';
+let pin = null;
+let resumenD = null;
+let clientes = [];
+let filtro = 'todos';
+let busqueda = '';
+
+const DIA = 864e5;
+const hace = (iso) => {
+  if (!iso) return '—';
+  const d = new Date(iso), ahora = new Date();
+  const dias = Math.floor((new Date(ahora.toDateString()) - new Date(d.toDateString())) / DIA);
+  if (dias <= 0) return 'hoy, ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  if (dias === 1) return 'ayer';
+  return `hace ${dias} días`;
+};
+const diasDesde = (iso) => iso ? (Date.now() - new Date(iso)) / DIA : 999;
+const celu = (c) => { const d = c.replace(/^549?/, ''); return d.length === 10 ? `${d.slice(0, 2)} ${d.slice(2, 6)} ${d.slice(6)}` : c; };
+const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
+function toast(t) {
+  document.querySelector('.toast')?.remove();
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; el.setAttribute('role', 'status');
+  document.body.appendChild(el); setTimeout(() => el.remove(), 3200);
+}
+function leerPin() { try { return localStorage.getItem(CLAVE) || sessionStorage.getItem(CLAVE); } catch (e) { return null; } }
+function guardarPin(p, r) { try { (r ? localStorage : sessionStorage).setItem(CLAVE, p); } catch (e) {} }
+function borrarPin() { try { localStorage.removeItem(CLAVE); sessionStorage.removeItem(CLAVE); } catch (e) {} }
+
+async function llamar(fn, args = {}) {
+  const d = await rpc(fn, { p_negocio: NEGOCIO, p_pin: pin, ...args });
+  if (d && d.error === 'pin') { salir(); throw new Error('pin'); }
+  return d;
+}
+
+// ---------- Resumen ----------
+async function cargarResumen() {
+  const r = await llamar('sellos_admin_resumen');
+  if (r.error) throw new Error(r.error);
+  resumenD = r;
+  $('#l-prueba').hidden = !r.prueba;
+  const pct = r.clientes ? Math.round((r.conAvisos / r.clientes) * 100) : 0;
+  const stats = [
+    ['Clientes', r.clientes, `+${r.nuevosSemana} esta semana`, 'var(--tinta)'],
+    ['Lotos hoy', r.lotosHoy, `${r.lotosSemana} en la semana`, 'var(--verde)'],
+    ['Premios listos', r.premiosListos, 'esperan canje', 'var(--oro-o)'],
+    ['Canjes del mes', r.canjesMes, r.canjesMes === 1 ? '1 desayuno' : `${r.canjesMes} desayunos`, 'var(--tinta)'],
+    ['Con avisos', r.conAvisos, `${pct}% de los clientes`, 'var(--verde)']
+  ];
+  $('#stats').innerHTML = stats.map(([t, n, d, c], i) =>
+    `<div class="stat" style="animation-delay:${i * 60}ms"><b>${t}</b><strong style="color:${c}">${n}</strong><span>${d}</span></div>`).join('');
+  const max = Math.max(4, ...r.barras.map((b) => b.n));
+  $('#barras').innerHTML = r.barras.map((b, i) =>
+    `<div class="barra" title="${new Date(b.dia + 'T12:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'short' })}: ${b.n} lotos"><small>${b.n || ''}</small><i style="height:${Math.max(3, (b.n / max) * 118)}px;animation-delay:${i * 30}ms"></i></div>`).join('');
+  $('#eje-ini').textContent = new Date(r.barras[0].dia + 'T12:00').toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+}
+
+// ---------- Clientes ----------
+async function cargarClientes() {
+  const d = await llamar('sellos_admin_clientes');
+  if (d.error) throw new Error(d.error);
+  clientes = d.clientes;
+  pintarTabla();
+  pintarHoy();
+}
+
+function segmentos(l, total) {
+  let h = '';
+  for (let i = 0; i < total; i++) h += `<i class="${i < 2 && i < l ? 'r' : i < l ? 'o' : ''}"></i>`;
+  return h;
+}
+
+function filaHTML(c, total) {
+  const completa = c.lotos >= total;
+  const viejo = diasDesde(c.ultimoMov) > 15 && !completa;
+  const bloqueadoHoy = c.lotoHoy && !(resumenD && resumenD.prueba);
+  return `<div class="tabla__fila" role="row" data-cod="${c.codigo}">
+    <div class="cli" role="cell"><b>${esc(c.nombre)}</b><small>${celu(c.celular)} · ${c.codigo}</small></div>
+    <div class="lotos" role="cell"><div class="lotos__seg" aria-hidden="true">${segmentos(c.lotos, total)}</div><strong>${c.lotos}/${total}</strong></div>
+    <div class="prem" role="cell">${c.completadas} ${c.completadas === 1 ? 'premio' : 'premios'}</div>
+    <div class="ult ${viejo ? 'viejo' : ''}" role="cell">${hace(c.ultimoMov)}</div>
+    <div class="av ${c.avisos ? 'av-si' : 'av-no'}" role="cell">${c.avisos ? 'Avisos sí' : 'Avisos no'}</div>
+    <div class="acc" role="cell">
+      ${completa
+        ? `<button type="button" class="canjear" data-acc="canjear">Canjear premio</button>`
+        : `<button type="button" class="sumar" data-acc="sumar" ${bloqueadoHoy ? 'disabled title="Ya sumó su loto de hoy"' : ''}>${bloqueadoHoy ? 'Ya sumó hoy' : '+1 loto'}</button>`}
+      ${c.avisos ? '<button type="button" data-acc="recordar">Recordar</button>' : ''}
+      <button type="button" data-acc="historial">Historial</button>
+    </div>
+  </div>`;
+}
+
+function filtrados() {
+  const total = resumenD?.total || 10;
+  const q = busqueda.trim().toLowerCase();
+  const qd = q.replace(/\D/g, '');
+  return clientes.filter((c) => {
+    if (filtro === 'premio' && c.lotos < total) return false;
+    if (filtro === 'inactivos' && !(diasDesde(c.ultimoMov) > 15 && c.lotos < total)) return false;
+    if (filtro === 'avisos' && !c.avisos) return false;
+    if (!q) return true;
+    return c.nombre.toLowerCase().includes(q) || c.codigo.toLowerCase().includes(q) || (qd.length >= 3 && c.celular.includes(qd));
+  });
+}
+
+function pintarTabla(resaltar) {
+  const total = resumenD?.total || 10;
+  const lista = filtrados();
+  $('#filas').innerHTML = lista.map((c) => filaHTML(c, total)).join('');
+  $('#vacio').hidden = lista.length > 0;
+  $('#c-cuenta').textContent = `${lista.length}${lista.length !== clientes.length ? ' de ' + clientes.length : ''}`;
+  if (resaltar) $(`.tabla__fila[data-cod="${resaltar}"]`)?.classList.add('nueva');
+}
+
+function pintarHoy() {
+  const total = resumenD?.total || 10;
+  const items = [];
+  clientes.forEach((c) => {
+    const n = esc(c.nombre.split(' ')[0]);
+    if (c.lotos >= total) {
+      const v = c.premioVence ? Math.ceil((new Date(c.premioVence) - Date.now()) / DIA) : null;
+      items.push({ p: 0, c: 'var(--oro)', t: `<strong>${n}</strong> · premio listo${v !== null && v <= 5 ? `, vence en ${v} ${v === 1 ? 'día' : 'días'}` : ''}`, a: 'Canjear', acc: 'canjear', cod: c.codigo });
+    } else if (total - c.lotos === 1) {
+      items.push({ p: 1, c: 'var(--verde)', t: `<strong>${n}</strong> · le falta 1 loto`, a: '+1 loto', acc: 'sumar', cod: c.codigo });
+    } else if (diasDesde(c.ultimoMov) > 15 && diasDesde(c.ultimoMov) < 120) {
+      items.push({ p: 2, c: '#A33A2B', t: `<strong>${n}</strong> · ${Math.floor(diasDesde(c.ultimoMov))} días sin venir · ${c.lotos}/${total}`, a: c.avisos ? 'Recordar' : '', acc: 'recordar', cod: c.codigo });
+    }
+  });
+  items.sort((a, b) => a.p - b.p);
+  $('#hoy').innerHTML = items.length
+    ? items.slice(0, 6).map((i) => `<li data-cod="${i.cod}"><i style="background:${i.c}"></i><div>${i.t}</div>${i.a ? `<button type="button" data-acc="${i.acc}">${i.a}</button>` : ''}</li>`).join('')
+    : '<li class="nada">Nada pendiente por ahora. Los premios listos y quienes hace mucho que no vienen van a aparecer acá.</li>';
+}
+
+// ---------- Acciones ----------
+async function accion(acc, cod, boton) {
+  const c = clientes.find((x) => x.codigo === cod);
+  if (!c) return;
+  if (acc === 'historial') return historial(c);
+  if (boton) boton.disabled = true;
+  try {
+    if (acc === 'sumar') {
+      const d = await llamar('sellos_caja_sumar', { p_codigo: cod });
+      if (d.error) { toast(msg(d.error)); return; }
+      const total = d.total || 10;
+      d.lotos >= total ? sonarCompleta() : sonarLoto();
+      toast(d.lotos >= total ? `${c.nombre} completó la tarjeta 🎉` : `Loto sumado a ${c.nombre} · ${d.lotos}/${total}`);
+    } else if (acc === 'canjear') {
+      if (!confirm(`¿Canjear el premio de ${c.nombre}? (${resumenD?.premio || 'premio'})`)) return;
+      const d = await llamar('sellos_caja_canjear', { p_codigo: cod });
+      if (d.error) { toast(msg(d.error)); return; }
+      sonarCanje();
+      toast(`Premio canjeado. ${c.nombre} arranca con ${d.lotos} lotos.`);
+    } else if (acc === 'recordar') {
+      const d = await llamar('sellos_caja_avisar', { p_codigo: cod });
+      if (d.error) { toast(d.error === 'sin_avisos' ? `${c.nombre} no activó los avisos.` : msg(d.error)); return; }
+      toast(`Recordatorio enviado a ${c.nombre}`);
+    }
+    await Promise.all([cargarResumen(), cargarClientes()]);
+    pintarTabla(cod);
+  } catch (e) { if (e.message !== 'pin') toast(msg(e)); }
+  finally { if (boton) boton.disabled = false; }
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-acc]');
+  if (!b) return;
+  const cod = b.closest('[data-cod]')?.dataset.cod;
+  if (cod) accion(b.dataset.acc, cod, b);
+});
+
+const NOMBRES = { alta: 'Se sumó · lotos de regalo', loto: 'Sumó un loto', canje: 'Canjeó el premio', vencido: 'Se vencieron los lotos' };
+async function historial(c) {
+  $('#h-nom').textContent = c.nombre;
+  $('#h-dato').textContent = `${celu(c.celular)} · ${c.codigo} · ${c.visitas} ${c.visitas === 1 ? 'visita' : 'visitas'} · cliente desde ${new Date(c.desde).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })}`;
+  $('#h-lista').innerHTML = '<li>Cargando…</li>';
+  abrir('#m-hist');
+  try {
+    const d = await llamar('sellos_admin_historial', { p_codigo: c.codigo });
+    $('#h-lista').innerHTML = (d.movimientos || []).map((m) =>
+      `<li><div>${NOMBRES[m.tipo] || m.tipo} <small>(queda en ${m.lotos})</small></div><span>${new Date(m.fecha).toLocaleString('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></li>`).join('') || '<li>Sin movimientos.</li>';
+  } catch (e) { $('#h-lista').innerHTML = `<li>${msg(e)}</li>`; }
+}
+
+// ---------- Modales ----------
+let ultimoFoco = null;
+function abrir(id) { ultimoFoco = document.activeElement; $(id).hidden = false; $(id).querySelector('.modal__x').focus(); document.body.style.overflow = 'hidden'; }
+function cerrar(m) { m.hidden = true; document.body.style.overflow = ''; ultimoFoco?.focus?.(); }
+document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target.closest('[data-cerrar]')) cerrar(m); }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.modal:not([hidden])').forEach(cerrar); });
+
+function abrirAvisos() {
+  const n = resumenD?.conAvisos || 0;
+  $('#a-cuantos').textContent = n ? `Le llega a ${n} ${n === 1 ? 'cliente' : 'clientes'} con los avisos activados.` : 'Todavía ningún cliente activó los avisos.';
+  $('#e-avisos').textContent = '';
+  abrir('#m-avisos');
+}
+$('#b-avisos').addEventListener('click', abrirAvisos);
+$('#n-avisos').addEventListener('click', abrirAvisos);
+['#a-titulo', '#a-cuerpo'].forEach((s) => $(s).addEventListener('input', () => {
+  $('#a-v-t').textContent = $('#a-titulo').value || 'Título';
+  $('#a-v-c').textContent = $('#a-cuerpo').value || 'Mensaje';
+}));
+$('#f-avisos').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const t = $('#a-titulo').value.trim(), c = $('#a-cuerpo').value.trim();
+  if (t.length < 2 || c.length < 2) { $('#e-avisos').textContent = 'Completá el título y el mensaje.'; return; }
+  if (!confirm(`¿Mandar este aviso a ${resumenD?.conAvisos || 0} clientes?`)) return;
+  const b = $('#b-enviar'); b.disabled = true;
+  try {
+    const d = await llamar('sellos_admin_avisar_todos', { p_titulo: t, p_cuerpo: c });
+    if (d.error) { $('#e-avisos').textContent = d.error === 'texto' ? 'Completá el título y el mensaje.' : msg(d.error); return; }
+    cerrar($('#m-avisos'));
+    $('#a-titulo').value = ''; $('#a-cuerpo').value = '';
+    toast(`Aviso enviado a ${d.enviados} ${d.enviados === 1 ? 'cliente' : 'clientes'}`);
+  } catch (er) { $('#e-avisos').textContent = msg(er); }
+  finally { b.disabled = false; }
+});
+
+// ---------- Filtros y navegación ----------
+$('#buscar').addEventListener('input', (e) => { busqueda = e.target.value; pintarTabla(); });
+document.querySelectorAll('.chip').forEach((ch) => ch.addEventListener('click', () => {
+  document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('activo', x === ch));
+  filtro = ch.dataset.f; pintarTabla();
+}));
+document.querySelectorAll('[data-ir]').forEach((a) => a.addEventListener('click', () => {
+  document.querySelectorAll('[data-ir]').forEach((x) => x.classList.toggle('activo', x === a));
+}));
+
+// ---------- Sesión ----------
+function vista(id) { $('#v-pin').hidden = id !== 'pin'; $('#v-panel').hidden = id !== 'panel'; }
+function salir() { borrarPin(); pin = null; vista('pin'); }
+$('#b-salir').addEventListener('click', salir);
+
+async function entrar() {
+  await cargarResumen();
+  vista('panel');
+  const h = new Date().getHours();
+  $('#saludo').textContent = h < 13 ? 'buen día' : h < 20 ? 'buenas tardes' : 'buenas noches';
+  await cargarClientes();
+}
+
+$('#f-pin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const p = $('#i-pin').value.trim();
+  $('#e-pin').textContent = '';
+  if (!p) { $('#e-pin').textContent = 'Ingresá el PIN.'; return; }
+  pin = p; $('#b-pin').disabled = true;
+  try { await entrar(); guardarPin(p, $('#i-recordar').checked); }
+  catch (er) { pin = null; vista('pin'); $('#e-pin').textContent = msg(er); }
+  finally { $('#b-pin').disabled = false; }
+});
+
+// se actualiza solo cada 20 s (por si la caja suma desde el celu)
+setInterval(() => { if (pin && document.visibilityState === 'visible' && document.querySelectorAll('.modal:not([hidden])').length === 0) { cargarResumen().catch(() => {}); cargarClientes().catch(() => {}); } }, 20000);
+
+pin = leerPin();
+if (pin) entrar().catch((e) => { pin = null; if (e.message === 'pin') borrarPin(); vista('pin'); });
+else vista('pin');

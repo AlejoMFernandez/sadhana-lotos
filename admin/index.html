@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panel · Tarjeta de lotos Sadhana</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2B3A33">
+<link rel="icon" href="/img/favicon.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/app.css?v=2">
+<link rel="stylesheet" href="/css/admin.css?v=1">
+</head>
+<body>
+
+<!-- PIN -->
+<section id="v-pin" class="pin" hidden>
+  <img class="logo" src="/img/logo.webp" alt="Sadhana" width="640" height="287">
+  <h1>Panel del local</h1>
+  <p>Ingresá el PIN para ver clientes, sumar lotos y mandar avisos.</p>
+  <form id="f-pin" class="pin__form" novalidate>
+    <label class="campo">PIN
+      <input id="i-pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="••••••">
+    </label>
+    <label class="recordar"><input type="checkbox" id="i-recordar" checked> Recordar en esta compu</label>
+    <p class="error" id="e-pin" role="alert"></p>
+    <button class="btn" type="submit" id="b-pin">Entrar</button>
+  </form>
+</section>
+
+<div class="panel" id="v-panel" hidden>
+  <nav class="lateral" aria-label="Secciones">
+    <img class="lateral__logo" src="/img/logo.webp" alt="Sadhana" width="640" height="287">
+    <a href="#inicio" class="activo" data-ir="inicio">Inicio</a>
+    <a href="#clientes" data-ir="clientes">Clientes</a>
+    <a href="/caja/">Escanear (caja)</a>
+    <button type="button" id="n-avisos">Avisos</button>
+    <a href="/cartel/" target="_blank" rel="noopener">Cartel del mostrador</a>
+    <div class="lateral__pie">
+      <span id="l-prueba" hidden>Modo prueba activo<br></span>
+      <button type="button" class="lateral__salir" id="b-salir">Salir</button>
+      <span class="lateral__credito">Sitio desarrollado por <a href="https://alejomfernandez.com.ar" target="_blank" rel="noopener">Alejo Martín Fernández</a></span>
+    </div>
+  </nav>
+
+  <main class="contenido">
+    <header class="cabeza" id="inicio">
+      <div>
+        <div class="script" id="saludo">buen día</div>
+        <h1>Tarjeta de lotos · Inicio</h1>
+      </div>
+      <div class="cabeza__acciones">
+        <a class="btn btn--borde" href="/caja/">Escanear QR</a>
+        <button class="btn" type="button" id="b-avisos">Enviar aviso a todos</button>
+      </div>
+    </header>
+
+    <div class="stats" id="stats" aria-live="polite"></div>
+
+    <div class="fila2">
+      <section class="caja-b">
+        <div class="caja-b__tit"><h2>Visitas · últimos 14 días</h2><span>lotos sumados por día</span></div>
+        <div class="barras" id="barras"></div>
+        <div class="barras__eje"><span id="eje-ini"></span><span>hoy</span></div>
+      </section>
+      <section class="caja-b">
+        <h2>Para hoy</h2>
+        <ul class="hoy" id="hoy"></ul>
+      </section>
+    </div>
+
+    <section class="caja-b tabla-caja" id="clientes">
+      <div class="tabla-cab">
+        <h2>Clientes <small id="c-cuenta"></small></h2>
+        <input type="search" id="buscar" placeholder="Buscar por nombre, celular o código" autocomplete="off" aria-label="Buscar clientes">
+        <div class="chips" role="group" aria-label="Filtros">
+          <button type="button" class="chip activo" data-f="todos">Todos</button>
+          <button type="button" class="chip" data-f="premio">Premio listo</button>
+          <button type="button" class="chip" data-f="inactivos">Sin venir +15 días</button>
+          <button type="button" class="chip" data-f="avisos">Con avisos</button>
+        </div>
+      </div>
+      <div class="tabla" role="table" aria-label="Clientes">
+        <div class="tabla__fila tabla__fila--cab" role="row">
+          <span role="columnheader">Cliente</span><span role="columnheader">Lotos</span><span role="columnheader">Premios</span><span role="columnheader">Última visita</span><span role="columnheader">Avisos</span><span role="columnheader" class="der">Acciones</span>
+        </div>
+        <div id="filas"></div>
+      </div>
+      <p class="vacio" id="vacio" hidden>No hay clientes con ese filtro.</p>
+    </section>
+  </main>
+</div>
+
+<!-- Historial -->
+<div class="modal" id="m-hist" hidden role="dialog" aria-modal="true" aria-labelledby="h-nom">
+  <div class="modal__fondo" data-cerrar></div>
+  <div class="modal__panel">
+    <button class="modal__x" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <h2 id="h-nom">Historial</h2>
+    <p class="ayuda" id="h-dato"></p>
+    <ol class="hist" id="h-lista"></ol>
+  </div>
+</div>
+
+<!-- Aviso a todos -->
+<div class="modal" id="m-avisos" hidden role="dialog" aria-modal="true" aria-labelledby="a-tit">
+  <div class="modal__fondo" data-cerrar></div>
+  <div class="modal__panel">
+    <button class="modal__x" type="button" data-cerrar aria-label="Cerrar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <h2 id="a-tit">Aviso a todos</h2>
+    <p class="ayuda" id="a-cuantos"></p>
+    <form id="f-avisos" class="form-av" novalidate>
+      <label class="campo">Título
+        <input id="a-titulo" type="text" maxlength="60" placeholder="Hoy: 2x1 en cafés de 16 a 18">
+      </label>
+      <label class="campo">Mensaje
+        <textarea id="a-cuerpo" maxlength="180" rows="3" placeholder="Pasá con tu tarjeta y sumá un loto."></textarea>
+      </label>
+      <div class="vista-aviso" aria-hidden="true"><img src="/img/icon-192.png" alt="" width="40" height="40"><div><strong id="a-v-t">Título</strong><span id="a-v-c">Mensaje</span></div></div>
+      <p class="error" id="e-avisos" role="alert"></p>
+      <button class="btn" type="submit" id="b-enviar">Enviar a todos</button>
+    </form>
+  </div>
+</div>
+
+<script type="module" src="/js/admin.js?v=1"></script>
+</body>
+</html>
