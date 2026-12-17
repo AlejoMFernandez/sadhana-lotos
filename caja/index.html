@@ -9,7 +9,7 @@
 <link rel="icon" href="/img/favicon.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/app.css?v=2">
-<link rel="stylesheet" href="/css/caja.css?v=4">
+<link rel="stylesheet" href="/css/caja.css?v=5">
 </head>
 <body>
 <main class="caja">
@@ -50,7 +50,7 @@
 
     <form id="f-buscar" class="buscar" novalidate>
       <label class="sr" for="i-buscar">Código o celular</label>
-      <input id="i-buscar" type="text" inputmode="text" autocomplete="off" placeholder="¿Sin batería? Código o celular" autocapitalize="characters">
+      <input id="i-buscar" type="text" inputmode="text" autocomplete="off" placeholder="Código, celular o gift card (G-…)" autocapitalize="characters">
       <button class="btn" type="submit" aria-label="Buscar">Buscar</button>
     </form>
 
@@ -74,11 +74,26 @@
       <button class="btn btn--borde" id="b-avisar" type="button" hidden>Mandarle un recordatorio al celu</button>
       <button class="enlace" id="b-otro" type="button">Escanear otro cliente</button>
     </div>
+    <div class="cliente gift" id="gift" hidden>
+      <div class="gift__eti">Gift card · <span id="g-cod"></span></div>
+      <div class="cliente__nom" id="g-item"></div>
+      <div class="cliente__dato" id="g-para"></div>
+      <div class="gift__estado" id="g-estado"></div>
+      <p class="cliente__aviso" id="g-aviso" role="status"></p>
+      <button class="btn" id="g-activar" type="button" hidden>Cobrada: activar gift card</button>
+      <button class="btn" id="g-usar" type="button" hidden>Canjear gift card</button>
+      <form class="gift__monto" id="g-descontar" hidden novalidate>
+        <label for="g-importe">Importe a descontar</label>
+        <div><input id="g-importe" type="number" inputmode="numeric" min="1" placeholder="Ej: 8500"><button class="btn" type="submit">Descontar</button></div>
+      </form>
+      <button class="btn btn--borde" id="g-cancelar" type="button" hidden>Cancelar reserva</button>
+      <button class="enlace" id="g-otro" type="button">Escanear otro</button>
+    </div>
     <a class="enlace salir" href="/admin/">Ver el panel completo</a>
     <button class="enlace salir" id="b-salir" type="button">Salir de la caja</button>
   </section>
 </main>
 <script src="/js/jsqr.js?v=1" defer></script>
-<script type="module" src="/js/caja.js?v=3"></script>
+<script type="module" src="/js/caja.js?v=4"></script>
 </body>
 </html>

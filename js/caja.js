@@ -96,8 +96,69 @@ function pintarCliente(d, nuevo = false) {
 let premiosCache = [];
 function aviso(t, mal = false) { const a = $('#c-aviso'); a.textContent = t; a.classList.toggle('mal', mal); }
 
+const esGift = (d) => /(^\s*G-|[?&#]g=)/i.test(d);
+const pesos = (n) => '$' + Number(n).toLocaleString('es-AR');
+const ESTADOS = { pendiente: 'Reservada, falta cobrarla', activa: 'Activa', usada: 'Ya se usó', vencida: 'Vencida', cancelada: 'Cancelada' };
+let giftActual = null;
+function pintarGift(g) {
+  giftActual = g;
+  $('#cliente').hidden = true; $('#gift').hidden = false;
+  $('#g-cod').textContent = g.codigo;
+  $('#g-item').textContent = g.tipo === 'monto' ? `Monto: ${pesos(g.monto)}` : g.item;
+  $('#g-para').textContent = `Para ${g.para} · de ${g.de} · cel ${g.celular}`;
+  let e = ESTADOS[g.estado] || g.estado;
+  if (g.estado === 'activa') e += ` · vence ${g.vence.split('-').reverse().join('/')}` + (g.tipo === 'monto' ? ` · saldo ${pesos(g.saldo)}` : '');
+  const est = $('#g-estado'); est.textContent = e; est.dataset.estado = g.estado;
+  $('#g-activar').hidden = g.estado !== 'pendiente';
+  $('#g-cancelar').hidden = g.estado !== 'pendiente';
+  $('#g-usar').hidden = !(g.estado === 'activa' && g.tipo === 'experiencia');
+  $('#g-descontar').hidden = !(g.estado === 'activa' && g.tipo === 'monto');
+  $('#g-activar').textContent = g.tipo === 'monto' ? `Cobrada (${pesos(g.monto)}): activar` : 'Cobrada: activar gift card';
+}
+async function gift(accion, extra = {}) {
+  const r = await rpc('sellos_caja_gift', { p_negocio: NEGOCIO, p_pin: pin, p_dato: giftActual.codigo, p_accion: accion, ...extra });
+  return r;
+}
+const G_ERR = { estado: 'No se puede: la gift card no está en ese estado.', saldo: 'El importe supera el saldo.', monto: 'Poné un importe válido.', gift: 'No encontramos esa gift card.' };
+async function accionGift(accion, extra, ok) {
+  const av = $('#g-aviso'); av.textContent = ''; av.classList.remove('mal');
+  try {
+    const r = await gift(accion, extra);
+    if (r.error && r.error === 'pin') return salir();
+    if (r.codigo) pintarGift(r);
+    if (r.error) { av.textContent = G_ERR[r.error] || msg(r.error); av.classList.add('mal'); return; }
+    av.textContent = ok(r); sonarCanje();
+  } catch (e) { av.textContent = msg(e); av.classList.add('mal'); }
+}
+$('#g-activar').addEventListener('click', () => accionGift('activar', {}, (r) => `Activada. Vale hasta el ${r.vence.split('-').reverse().join('/')}.`));
+$('#g-usar').addEventListener('click', () => accionGift('usar', {}, () => 'Canjeada. ¡Que la disfrute!'));
+$('#g-cancelar').addEventListener('click', () => { if (confirm('¿Cancelar esta reserva de gift card?')) accionGift('cancelar', {}, () => 'Reserva cancelada.'); });
+$('#g-descontar').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = parseInt($('#g-importe').value, 10);
+  accionGift('usar', { p_monto: v }, (r) => r.saldo > 0 ? `Descontado ${pesos(v)}. Le quedan ${pesos(r.saldo)}.` : 'Saldo agotado: la gift card quedó usada.');
+  $('#g-importe').value = '';
+});
+$('#g-otro').addEventListener('click', () => {
+  $('#gift').hidden = true; giftActual = null;
+  $('#visor').classList.remove('ok'); ultimoLeido = ''; reanudarLectura();
+  $('#visor').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
 async function buscar(dato) {
   aviso('');
+  if (esGift(dato)) {
+    try {
+      const g = await rpc('sellos_caja_gift', { p_negocio: NEGOCIO, p_pin: pin, p_dato: dato, p_accion: 'ver' });
+      if (g.error) { if (g.error === 'pin') return salir(); throw new Error(g.error); }
+      $('#g-aviso').textContent = '';
+      pintarGift(g); pausarLectura(); $('#visor').classList.add('ok');
+      try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
+      $('#gift').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (e) { toast(G_ERR[e.message] || msg(e)); reanudarLectura(); }
+    return;
+  }
+  $('#gift').hidden = true;
   try {
     const d = await rpc('sellos_caja_buscar', { p_negocio: NEGOCIO, p_pin: pin, p_dato: dato });
     if (d.error) { if (d.error === 'pin') return salir(); throw new Error(d.error); }
@@ -228,8 +289,8 @@ document.addEventListener('visibilitychange', () => {
 
 // Si alguien abrió el QR del cliente con la cámara del celu de caja: /caja/?c=CODIGO
 function revisarURL() {
-  const q = new URLSearchParams(location.search); const c = q.get('c') || q.get('k');
-  if (c) { history.replaceState(null, '', '/caja/'); buscar(c); }
+  const q = new URLSearchParams(location.search); const c = q.get('c') || q.get('k') || (q.get('g') ? 'G=' + q.get('g') : null);
+  if (c) { history.replaceState(null, '', '/caja/'); buscar(c.startsWith('G=') ? '?g=' + c.slice(2) : c); }
 }
 
 // --- Arranque ---

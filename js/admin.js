@@ -294,6 +294,40 @@ document.querySelectorAll('[data-ir]').forEach((a) => a.addEventListener('click'
   document.querySelectorAll('[data-ir]').forEach((x) => x.classList.toggle('activo', x === a));
 }));
 
+// ---------- Gift cards ----------
+const G_EST = { pendiente: 'Falta cobrar', activa: 'Activa', usada: 'Usada', vencida: 'Vencida', cancelada: 'Cancelada' };
+const pesosG = (n) => '$' + Number(n).toLocaleString('es-AR');
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let gifts = [];
+async function cargarGifts() {
+  const d = await llamar('sellos_admin_gifts');
+  if (d.error) throw new Error(d.error);
+  gifts = d.gifts || [];
+  const pend = gifts.filter((g) => g.estado === 'pendiente').length;
+  $('#g-cuenta').textContent = gifts.length ? `${gifts.length} · ${pend} por cobrar` : '';
+  $('#g-vacio').hidden = gifts.length > 0;
+  $('#g-filas').innerHTML = gifts.map((g) => {
+    const vence = g.estado === 'activa' ? g.vence.split('-').reverse().join('/') + (g.tipo === 'monto' ? ' · ' + pesosG(g.saldo) : '') : '—';
+    let acc = '';
+    if (g.estado === 'pendiente') acc = `<button class="sumar" data-g="activar" data-c="${g.codigo}">Cobrada: activar</button><button data-g="cancelar" data-c="${g.codigo}">Cancelar</button>`;
+    else if (g.estado === 'activa' && g.tipo === 'experiencia') acc = `<button class="sumar" data-g="usar" data-c="${g.codigo}">Canjear</button>`;
+    else if (g.estado === 'activa') acc = `<button class="sumar" data-g="descontar" data-c="${g.codigo}">Descontar</button>`;
+    return `<div class="tabla__fila gfila" role="row"><span role="cell"><strong>${esc(g.codigo)}</strong><br><small>${esc(g.tipo === 'monto' ? pesosG(g.monto) : g.item)}</small></span><span role="cell">${esc(g.para)} · ${esc(g.de)}</span><span role="cell">${esc(g.celular)}</span><span role="cell">${G_EST[g.estado] || g.estado}</span><span role="cell">${vence}</span><span role="cell" class="acc">${acc}</span></div>`;
+  }).join('');
+}
+$('#g-filas').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-g]'); if (!b) return;
+  let acc = b.dataset.g, extra = {};
+  if (acc === 'cancelar' && !confirm('¿Cancelar la reserva ' + b.dataset.c + '?')) return;
+  if (acc === 'descontar') { const v = parseInt(prompt('Importe a descontar de ' + b.dataset.c), 10); if (!v) return; acc = 'usar'; extra = { p_monto: v }; }
+  b.disabled = true;
+  try {
+    const r = await llamar('sellos_caja_gift', { p_dato: b.dataset.c, p_accion: acc, ...extra });
+    if (r.error) alert(r.error === 'saldo' ? 'El importe supera el saldo.' : 'No se pudo: ' + r.error);
+  } catch (er) { alert(msg(er)); }
+  cargarGifts().catch(() => {});
+});
+
 // ---------- Sesión ----------
 function vista(id) { $('#v-pin').hidden = id !== 'pin'; $('#v-panel').hidden = id !== 'panel'; }
 function salir() { borrarPin(); pin = null; vista('pin'); }
@@ -305,6 +339,7 @@ async function entrar() {
   const h = new Date().getHours();
   $('#saludo').textContent = h < 13 ? 'buen día' : h < 20 ? 'buenas tardes' : 'buenas noches';
   await cargarClientes();
+  cargarGifts().catch(() => {});
 }
 
 $('#f-pin').addEventListener('submit', async (e) => {
@@ -319,7 +354,7 @@ $('#f-pin').addEventListener('submit', async (e) => {
 });
 
 // se actualiza solo cada 20 s (por si la caja suma desde el celu)
-setInterval(() => { if (pin && document.visibilityState === 'visible' && document.querySelectorAll('.modal:not([hidden])').length === 0) { cargarResumen().catch(() => {}); cargarClientes().catch(() => {}); } }, 20000);
+setInterval(() => { if (pin && document.visibilityState === 'visible' && document.querySelectorAll('.modal:not([hidden])').length === 0) { cargarResumen().catch(() => {}); cargarClientes().catch(() => {}); cargarGifts().catch(() => {}); } }, 20000);
 
 pin = leerPin();
 if (pin) entrar().catch((e) => { pin = null; if (e.message === 'pin') borrarPin(); vista('pin'); });

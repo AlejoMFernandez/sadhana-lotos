@@ -144,3 +144,5 @@ h2{font-size:24px}
 .ed button{min-height:44px;padding:0 14px;border-radius:10px;border:0;background:var(--verde);color:var(--crema);font:800 14px var(--sans);cursor:pointer}
 .ed.off{opacity:.6}
 @media (max-width:560px){.ed{grid-template-columns:minmax(0,1fr) 80px}.ed button{grid-column:1/-1}}
+
+@media (max-width:900px){#gifts .tabla__fila.gfila{grid-template-columns:1fr;grid-template-areas:none}#gifts .gfila>.acc{grid-area:auto;justify-content:flex-start}#gifts .tabla__fila--cab{display:none}}

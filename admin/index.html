@@ -9,7 +9,7 @@
 <link rel="icon" href="/img/favicon.png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="stylesheet" href="/css/app.css?v=2">
-<link rel="stylesheet" href="/css/admin.css?v=3">
+<link rel="stylesheet" href="/css/admin.css?v=4">
 </head>
 <body>
 
@@ -33,6 +33,7 @@
     <img class="lateral__logo" src="/img/logo.webp" alt="Sadhana" width="640" height="287">
     <a href="#inicio" class="activo" data-ir="inicio">Inicio</a>
     <a href="#clientes" data-ir="clientes">Clientes</a>
+    <a href="#gifts" data-ir="gifts">Gift cards</a>
     <a href="/caja/">Escanear (caja)</a>
     <button type="button" id="n-premios">Premios</button>
     <button type="button" id="n-avisos">Avisos</button>
@@ -88,6 +89,19 @@
         <div id="filas"></div>
       </div>
       <p class="vacio" id="vacio" hidden>No hay clientes con ese filtro.</p>
+    </section>
+
+    <section class="caja-b tabla-caja" id="gifts">
+      <div class="tabla-cab">
+        <h2>Gift cards <small id="g-cuenta"></small></h2>
+      </div>
+      <div class="tabla" role="table" aria-label="Gift cards">
+        <div class="tabla__fila tabla__fila--cab" role="row">
+          <span role="columnheader">Gift card</span><span role="columnheader">Para · de</span><span role="columnheader">Celular</span><span role="columnheader">Estado</span><span role="columnheader">Vence · saldo</span><span role="columnheader" class="der">Acciones</span>
+        </div>
+        <div id="g-filas"></div>
+      </div>
+      <p class="vacio" id="g-vacio" hidden>Todavía no hay gift cards. Se reservan desde la web de Sadhana.</p>
     </section>
   </main>
 </div>
@@ -147,6 +161,6 @@
   </div>
 </div>
 
-<script type="module" src="/js/admin.js?v=2"></script>
+<script type="module" src="/js/admin.js?v=3"></script>
 </body>
 </html>
