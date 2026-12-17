@@ -1,4 +1,5 @@
 import { rpc, NEGOCIO, msg, LOTO } from './api.js';
+import { sonarLoto, sonarCompleta, sonarCanje } from './sonido.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const CLAVE = 'sadhana-lotos-token';
@@ -7,6 +8,7 @@ let token = null;
 let estado = null;
 let sondeo = null;
 let promptInstalar = null;
+const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 // --- token: viaja en la URL (?t=) para que "Agregar a inicio" abra la misma tarjeta ---
 function leerToken() {
@@ -107,8 +109,9 @@ function momentoSello(d, antes) {
   }
   const s = $('#sello');
   s.hidden = false;
-  s.querySelectorAll('.sello__loto, .sello__brillo svg').forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+  s.querySelectorAll('.sello__loto, .sello__brillo > svg').forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
   try { navigator.vibrate && navigator.vibrate([40, 60, 120]); } catch (e) {}
+  setTimeout(() => { if (canje) sonarCanje(); else if (d.lotos >= total) sonarCompleta(); else sonarLoto(); }, 120);
   $('#s-cerrar').focus({ preventScroll: true });
 }
 
@@ -125,6 +128,7 @@ async function refrescar(primera = false) {
       pintarTarjeta(d);
       estado = d;
       mostrar('#v-tarjeta');
+      revisarAvisos(d);
       return;
     }
     if (d.version !== estado.version) {
@@ -174,7 +178,9 @@ $('#f-alta').addEventListener('submit', async (ev) => {
     pintarTarjeta(d, d.nueva ? d.lotos : 0);
     estado = d;
     mostrar('#v-tarjeta');
+    revisarAvisos(d);
     window.scrollTo(0, 0);
+    if (d.nueva) setTimeout(sonarLoto, 250);
     toast(d.nueva ? `¡Bienvenida/o, ${d.nombre}! Ya tenés ${d.lotos} lotos de regalo.` : `¡Hola de nuevo, ${d.nombre}! Recuperamos tu tarjeta.`);
     arrancarSondeo();
   } catch (e) {
@@ -190,7 +196,6 @@ document.addEventListener('keydown', (e) => {
 });
 
 // --- Agregar a inicio ---
-const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 if (instalada) $('#b-inicio').hidden = true;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); promptInstalar = e; });
 $('#b-inicio').addEventListener('click', async () => {
@@ -206,6 +211,77 @@ $('#b-inicio').addEventListener('click', async () => {
 $('#hoja').addEventListener('click', (e) => { if (e.target.closest('[data-cerrar]')) $('#hoja').hidden = true; });
 
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refrescar(); });
+
+// --- Avisos (Web Push) ---
+const VAPID = 'BBBQilUwNkUBczJUcY9bWuE_GalRURnWFtoaj_JLK0zxDxwqQSKwejHOyITBzOhrND1pvVQqCXMacqFOEfHz47k';
+const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const soportaPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64aBytes = (b) => { const p = '='.repeat((4 - (b.length % 4)) % 4); const r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+const bytesAb64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function pintarAvisos(estadoAv) {
+  const box = $('#avisos'), b = $('#b-avisos');
+  box.hidden = false; box.classList.remove('ok'); b.hidden = false; b.disabled = false;
+  if (estadoAv === 'ok') {
+    box.classList.add('ok'); b.hidden = true;
+    $('#av-titulo').textContent = 'Avisos activados';
+    $('#av-texto').textContent = 'Te avisamos cuando sumás un loto y cuando tu desayuno esté cerca.';
+  } else if (estadoAv === 'instalar') {
+    $('#av-titulo').textContent = 'Avisos en tu celu';
+    $('#av-texto').textContent = 'En iPhone, primero agregá la tarjeta a tu pantalla de inicio.';
+    b.textContent = 'Cómo';
+  } else if (estadoAv === 'bloqueado') {
+    $('#av-titulo').textContent = 'Avisos bloqueados';
+    $('#av-texto').textContent = 'Los podés habilitar desde los ajustes del celu, en Notificaciones.';
+    b.hidden = true;
+  } else {
+    $('#av-titulo').textContent = 'Activá los avisos';
+    $('#av-texto').textContent = 'Te contamos cuando sumás un loto y te recordamos tu desayuno.';
+    b.textContent = 'Activar';
+  }
+}
+
+async function revisarAvisos(d) {
+  if (!soportaPush) { if (esIOS && !instalada) pintarAvisos('instalar'); else $('#avisos').hidden = true; return; }
+  if (Notification.permission === 'denied') return pintarAvisos('bloqueado');
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') {
+      if (!d.avisos) await guardarSub(sub); // se había perdido del lado del servidor
+      return pintarAvisos('ok');
+    }
+  } catch (e) {}
+  pintarAvisos('activar');
+}
+
+async function guardarSub(sub) {
+  const j = sub.toJSON();
+  const d = await rpc('sellos_push_guardar', { p_token: token, p_endpoint: sub.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+  if (estado) estado.avisos = d.avisos;
+}
+
+$('#b-avisos').addEventListener('click', async () => {
+  if (!soportaPush) { $('#hoja').hidden = false; return; }
+  const b = $('#b-avisos'); b.disabled = true; b.textContent = '…';
+  try {
+    const permiso = await Notification.requestPermission();
+    if (permiso !== 'granted') { pintarAvisos(permiso === 'denied' ? 'bloqueado' : 'activar'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aBytes(VAPID) });
+    await guardarSub(sub);
+    pintarAvisos('ok');
+    toast('¡Listo! Te mandamos un aviso de prueba.');
+  } catch (e) {
+    pintarAvisos('activar');
+    toast('No se pudieron activar los avisos. Probá de nuevo.');
+  }
+});
+
+// el service worker avisa cuando llega un push con la tarjeta abierta
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.tipo === 'aviso') refrescar(); });
+
 
 // --- Arranque ---
 if (document.documentElement.classList.contains('con-intro')) {

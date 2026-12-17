@@ -1,4 +1,5 @@
 import { rpc, NEGOCIO, msg } from './api.js';
+import { sonarLoto, sonarCompleta, sonarCanje } from './sonido.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const CLAVE = 'sadhana-caja-pin';
@@ -67,7 +68,8 @@ function pintarCliente(d, nuevo = false) {
   const total = d.total || 10;
   $('#cliente').hidden = false;
   $('#c-nombre').textContent = d.nombre;
-  $('#c-dato').textContent = `${d.celular} · ${d.codigo}`;
+  $('#c-dato').textContent = `${d.celular} · ${d.codigo} · ${d.avisos ? 'avisos activados' : 'sin avisos'}`;
+  $('#b-avisar').hidden = !d.avisos;
   $('#c-lotos').textContent = d.lotos;
   $('#c-total').textContent = total;
   const barra = $('#c-barra'); barra.innerHTML = '';
@@ -110,6 +112,7 @@ $('#b-sumar').addEventListener('click', async () => {
     if (d.error) { if (d.lotos !== undefined) pintarCliente(d); aviso(msg(d.error), true); return; }
     pintarCliente(d, true);
     const total = d.total || 10;
+    if (d.lotos >= total) sonarCompleta(); else sonarLoto();
     aviso(d.lotos >= total ? `¡Completó la tarjeta! Ya puede canjear.` : `Loto sumado · lleva ${d.lotos} de ${total}`);
     resumen().catch(() => {});
   } catch (e) { aviso(msg(e), true); b.disabled = false; }
@@ -122,9 +125,21 @@ $('#b-canjear').addEventListener('click', async () => {
     const d = await rpc('sellos_caja_canjear', { p_negocio: NEGOCIO, p_pin: pin, p_codigo: actual.codigo });
     if (d.error) { aviso(msg(d.error), true); return; }
     pintarCliente(d);
+    sonarCanje();
     aviso(`Premio canjeado. Arranca tarjeta nueva con ${d.lotos} lotos.`);
     resumen().catch(() => {});
   } catch (e) { aviso(msg(e), true); b.disabled = false; }
+});
+
+
+$('#b-avisar').addEventListener('click', async () => {
+  if (!actual) return;
+  const b = $('#b-avisar'); b.disabled = true;
+  try {
+    const d = await rpc('sellos_caja_avisar', { p_negocio: NEGOCIO, p_pin: pin, p_codigo: actual.codigo });
+    if (d.error) { aviso(d.error === 'sin_avisos' ? 'Este cliente no activó los avisos.' : msg(d.error), true); return; }
+    aviso(`Recordatorio enviado: "${d.titulo}"`);
+  } catch (e) { aviso(msg(e), true); } finally { b.disabled = false; }
 });
 
 $('#b-otro').addEventListener('click', () => {

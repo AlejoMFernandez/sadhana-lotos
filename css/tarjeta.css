@@ -83,10 +83,10 @@
 .sello{position:fixed;inset:0;z-index:50;background:var(--verde);color:var(--crema);display:flex;justify-content:center;overflow-y:auto;overscroll-behavior:contain;animation:aparece .25s ease both;opacity:0}
 .sello__cuerpo{width:100%;max-width:460px;min-height:100dvh;padding:calc(40px + env(safe-area-inset-top)) 28px calc(28px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
 .sello__brillo{position:relative;width:280px;height:280px;display:grid;place-items:center}
-.sello__brillo svg{position:absolute;inset:0;width:100%;height:100%;animation:brillo .9s .3s ease-out both}
+.sello__brillo>svg{position:absolute;inset:0;width:100%;height:100%;animation:brillo .9s .3s ease-out both}
 @keyframes brillo{from{transform:scale(.4);opacity:0}}
 .sello__loto{width:184px;height:184px;border-radius:50%;background:var(--crema);border:4px solid var(--oro);box-shadow:0 0 0 10px rgba(230,200,142,.18),0 20px 40px rgba(0,0,0,.18);display:grid;place-items:center;color:var(--oro-o);animation:estampa .7s .1s cubic-bezier(.2,.9,.3,1.25) both}
-.sello__loto svg{width:118px;height:118px;margin-top:8px}
+.sello__loto svg{width:120px;height:120px;display:block;margin-top:6px}
 .sello__gracias{font-size:30px;color:var(--oro-c);line-height:1}
 .sello h2{font-size:42px;color:var(--crema)}
 .sello p{margin:0;font-size:17px;color:#DCE8E0;max-width:320px}
@@ -118,3 +118,13 @@
   .hoja__panel{border-radius:24px;max-width:440px}
 }
 @media (min-width:1300px){.main{padding:64px 72px}}
+
+/* Avisos */
+.avisos{display:flex;align-items:center;gap:14px;background:var(--papel);border:1.5px solid #E3CFA8;border-radius:20px;padding:14px 14px 14px 16px}
+.avisos__icono{flex:none;width:44px;height:44px;border-radius:50%;background:var(--regalo);color:var(--oro-o);display:grid;place-items:center}
+.avisos__txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.4}
+.avisos__txt strong{font-size:15px}
+.avisos__txt span{color:var(--gris)}
+.avisos__btn{min-height:44px;padding:0 18px;font-size:15px;flex:none}
+.avisos.ok{border-color:var(--salvia);background:#F4F8F5}
+.avisos.ok .avisos__icono{background:var(--salvia);color:var(--verde)}
